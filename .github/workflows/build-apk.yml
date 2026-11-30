@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Optimized Release APK
 
 on:
   push:
@@ -11,12 +11,12 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build APK
+  build-release:
+    name: Build & Sign Release APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -31,18 +31,49 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleFossDebug --stacktrace
-
-      - name: Find and List Generated APKs
+      - name: Generate Release Signing Keystore
         run: |
-          mkdir -p output_apks
-          find app/build/outputs/apk/ -name "*.apk" -exec cp {} output_apks/ \;
-          ls -la output_apks/
+          keytool -genkey -v \
+            -keystore app/release.keystore \
+            -alias gallery \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass "gallerypassword123" \
+            -keypass "gallerypassword123" \
+            -dname "CN=Gallery, OU=Android, O=Sahil, L=Kolkata, S=WB, C=IN"
 
-      - name: Upload APK Artifact
+      - name: Build Optimized Release APK (ProGuard / R8 Enabled)
+        env:
+          SIGNING_STORE_FILE: "release.keystore"
+          SIGNING_STORE_PASSWORD: "gallerypassword123"
+          SIGNING_KEY_ALIAS: "gallery"
+          SIGNING_KEY_PASSWORD: "gallerypassword123"
+        run: ./gradlew assembleFossRelease --stacktrace
+
+      - name: Prepare Release APK for Distribution
+        run: |
+          mkdir -p dist
+          find app/build/outputs/apk/foss/release/ -name "*.apk" -exec cp {} dist/Gallery-Release.apk \;
+          echo "Generated APK size:"
+          ls -lh dist/
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gallery-Debug-APK
-          path: output_apks/*.apk
-          retention-days: 14
+          name: Gallery-Smooth-Release-APK
+          path: dist/Gallery-Release.apk
+          retention-days: 30
+
+      - name: Create GitHub Release (on main branch push)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ github.run_number }}"
+          name: "Gallery Release v${{ github.run_number }}"
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: dist/Gallery-Release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
