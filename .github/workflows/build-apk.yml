@@ -33,15 +33,17 @@ jobs:
 
       - name: Generate Release Signing Keystore
         run: |
-          keytool -genkey -v \
-            -keystore app/release.keystore \
-            -alias gallery \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass "gallerypassword123" \
-            -keypass "gallerypassword123" \
-            -dname "CN=Gallery, OU=Android, O=Sahil, L=Kolkata, S=WB, C=IN"
+          if [ ! -f app/release.keystore ]; then
+            keytool -genkey -v \
+              -keystore app/release.keystore \
+              -alias gallery \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "gallerypassword123" \
+              -keypass "gallerypassword123" \
+              -dname "CN=Gallery, OU=Android, O=Sahil, L=Kolkata, S=WB, C=IN"
+          fi
 
       - name: Build Optimized Release APK (ProGuard / R8 Enabled)
         env:
