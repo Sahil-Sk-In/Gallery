@@ -4,15 +4,18 @@
     android:id="@+id/bottom_editor_primary_actions_wrapper"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="@dimen/bottom_actions_height">
+    android:background="@drawable/editor_dock_background"
+    android:paddingTop="12dp"
+    android:paddingBottom="16dp"
+    android:elevation="8dp">
 
     <ImageView
         android:id="@+id/bottom_primary_filter"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/editor_btn_rounded_bg"
         android:contentDescription="@string/filter"
-        android:padding="@dimen/normal_margin"
+        android:padding="13dp"
         android:src="@drawable/ic_photo_filter_vector"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/bottom_primary_crop_rotate"
@@ -21,11 +24,11 @@
 
     <ImageView
         android:id="@+id/bottom_primary_crop_rotate"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/editor_btn_rounded_bg"
         android:contentDescription="@string/transform"
-        android:padding="@dimen/normal_margin"
+        android:padding="13dp"
         android:src="@drawable/ic_crop_rotate_vector"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/bottom_primary_draw"
@@ -34,11 +37,11 @@
 
     <ImageView
         android:id="@+id/bottom_primary_draw"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:background="@drawable/editor_btn_rounded_bg"
         android:contentDescription="@string/draw"
-        android:padding="@dimen/normal_margin"
+        android:padding="13dp"
         android:src="@drawable/ic_draw_vector"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

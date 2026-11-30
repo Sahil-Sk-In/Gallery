@@ -594,6 +594,7 @@ class EditActivity : BaseCropActivity() {
             binding.bottomEditorCropRotateActions.bottomAspectRatio
         ).forEach {
             it.showContentDescriptionOnLongClick()
+            it.applyColorFilter(Color.parseColor("#E2E8F0"))
         }
     }
 
@@ -670,7 +671,8 @@ class EditActivity : BaseCropActivity() {
             binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate,
             binding.bottomEditorPrimaryActions.bottomPrimaryDraw
         ).forEach {
-            it.applyColorFilter(Color.WHITE)
+            it.setBackgroundResource(R.drawable.editor_btn_rounded_bg)
+            it.applyColorFilter(Color.parseColor("#9EA3B0"))
         }
 
         val currentPrimaryActionButton = when (currPrimaryAction) {
@@ -680,7 +682,10 @@ class EditActivity : BaseCropActivity() {
             else -> null
         }
 
-        currentPrimaryActionButton?.applyColorFilter(getProperPrimaryColor())
+        currentPrimaryActionButton?.apply {
+            setBackgroundResource(R.drawable.editor_btn_active_bg)
+            applyColorFilter(getProperPrimaryColor())
+        }
         binding.bottomEditorFilterActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_FILTER)
         binding.bottomEditorCropRotateActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_CROP_ROTATE)
         binding.bottomEditorDrawActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_DRAW)
@@ -801,7 +806,8 @@ class EditActivity : BaseCropActivity() {
 
     private fun updateCropRotateActionButtons() {
         arrayOf(binding.bottomEditorCropRotateActions.bottomAspectRatio).forEach {
-            it.applyColorFilter(Color.WHITE)
+            it.setBackgroundResource(R.drawable.editor_btn_rounded_bg)
+            it.applyColorFilter(Color.parseColor("#E2E8F0"))
         }
 
         val primaryActionView = when (currCropRotateAction) {
@@ -809,7 +815,10 @@ class EditActivity : BaseCropActivity() {
             else -> null
         }
 
-        primaryActionView?.applyColorFilter(getProperPrimaryColor())
+        primaryActionView?.apply {
+            setBackgroundResource(R.drawable.editor_btn_active_bg)
+            applyColorFilter(getProperPrimaryColor())
+        }
     }
 
     private fun updateDrawColor(color: Int) {
