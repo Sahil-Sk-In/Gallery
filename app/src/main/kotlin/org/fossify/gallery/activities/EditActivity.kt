@@ -15,19 +15,15 @@ import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.Target
-import org.fossify.commons.dialogs.SaveAsDialog
+import org.fossify.gallery.dialogs.SaveAsDialog
+import org.fossify.gallery.extensions.*
 import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.REAL_FILE_PATH
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.R
 import org.fossify.gallery.databinding.ActivityEditBinding
-import org.fossify.gallery.extensions.getCompressionFormatFromUri
-import org.fossify.gallery.extensions.proposeNewFilePath
-import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.helpers.getPermissionToRequest
-import org.fossify.gallery.extensions.readExif
-import org.fossify.gallery.extensions.writeExif
 import org.fossify.gallery.views.XiaomiCropCanvas
 import org.fossify.gallery.views.XiaomiMarkupCanvas
 import java.io.File
@@ -523,9 +519,9 @@ class EditActivity : SimpleActivity() {
                 if (out == null) {
                     val (path, append) = proposeNewFilePath(contentUri)
                     runOnUiThread {
-                        SaveAsDialog(this, path, append) { safePath ->
+                        SaveAsDialog(this, path, append, callback = { safePath ->
                             saveBitmapToPath(bitmap, safePath)
-                        }
+                        })
                     }
                     return@ensureBackgroundThread
                 }
