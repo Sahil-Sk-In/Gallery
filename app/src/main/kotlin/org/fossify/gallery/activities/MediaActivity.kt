@@ -172,6 +172,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             return
         }
 
+        mShowAll = (config.showAll || intent.getBooleanExtra(SHOW_ALL, false) || mPath.isEmpty()) && mPath != RECYCLE_BIN
+
         setupOptionsMenu()
         refreshMenuItems()
         storeStateVariables()
@@ -257,7 +259,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         // do not refresh Random sorted files after opening a fullscreen image and going Back
         val isRandomSorting = config.getFolderSorting(mPath) and SORT_BY_RANDOM != 0
         if (mMedia.isEmpty() || !isRandomSorting || (isRandomSorting && !mWasFullscreenViewOpen)) {
-            if (shouldSkipAuthentication()) {
+            if (shouldSkipAuthentication() || mShowAll || mPath.isEmpty()) {
                 tryLoadGallery()
             } else {
                 handleLockedFolderOpening(mPath) { success ->
@@ -432,7 +434,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             mStoredMarkFavoriteItems = markFavoriteItems
             mStoredThumbnailSpacing = thumbnailSpacing
             mStoredRoundedCorners = fileRoundedCorners
-            mShowAll = showAll && mPath != RECYCLE_BIN
+            mShowAll = (showAll || intent.getBooleanExtra(SHOW_ALL, false) || mPath.isEmpty()) && mPath != RECYCLE_BIN
         }
     }
 
@@ -473,6 +475,15 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 else -> getHumanizedFilename(mPath)
             }
 
+            val titleText = when {
+                mShowAll && mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
+                mShowAll && mIsGetVideoIntent && !mIsGetImageIntent -> "All Videos"
+                mShowAll -> getString(org.fossify.commons.R.string.all_folders)
+                mPath == RECYCLE_BIN -> "System Bin"
+                else -> dirName
+            }
+            binding.mediaMenu.requireToolbar().title = titleText
+
             val searchHint = if (mShowAll) {
                 when {
                     mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
@@ -504,7 +515,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private fun getMediaAdapter() = binding.mediaGrid.adapter as? MediaAdapter
 
     private fun setupAdapter() {
-        if (!mShowAll && isDirEmpty()) {
+        if (!mShowAll && mPath.isNotEmpty() && isDirEmpty()) {
             return
         }
 
@@ -725,6 +736,10 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun isDirEmpty(): Boolean {
+        if (mShowAll || mPath.isEmpty()) {
+            return false
+        }
+
         return if (mMedia.isEmpty() && config.filterMedia > 0) {
             if (mPath != FAVORITES && mPath != RECYCLE_BIN) {
                 deleteDirectoryIfEmpty()

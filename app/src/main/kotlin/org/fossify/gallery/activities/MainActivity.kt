@@ -1811,6 +1811,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 putExtra(DIRECTORY, "")
                 putExtra(GET_IMAGE_INTENT, true)
                 putExtra(SHOW_ALL, true)
+                putExtra(SKIP_AUTHENTICATION, true)
                 startActivity(this)
             }
         }
@@ -1820,6 +1821,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 putExtra(DIRECTORY, "")
                 putExtra(GET_VIDEO_INTENT, true)
                 putExtra(SHOW_ALL, true)
+                putExtra(SKIP_AUTHENTICATION, true)
                 startActivity(this)
             }
         }
