@@ -13,7 +13,7 @@
     <RelativeLayout
         android:id="@+id/directories_holder"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <org.fossify.commons.views.MyTextView
@@ -25,6 +25,13 @@
             android:padding="@dimen/activity_margin"
             android:text="@string/switch_to_file_search"
             android:visibility="gone" />
+
+        <include
+            android:id="@+id/home_categories_holder"
+            layout="@layout/layout_home_categories"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_below="@+id/directories_switch_searching" />
 
         <org.fossify.commons.views.MyTextView
             android:id="@+id/directories_empty_placeholder"
@@ -56,8 +63,9 @@
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/directories_refresh_layout"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_below="@+id/directories_switch_searching">
+            android:layout_height="match_parent"
+            android:layout_below="@+id/directories_switch_searching"
+            android:visibility="gone">
 
             <com.qtalk.recyclerviewfastscroller.RecyclerViewFastScroller
                 android:id="@+id/directories_fastscroller"

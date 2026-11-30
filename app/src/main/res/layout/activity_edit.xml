@@ -1,123 +1,668 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/editor_coordinator"
+    android:id="@+id/editor_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F0F12">
+    android:background="#0A0A0C">
 
-    <org.fossify.commons.views.MyAppBarLayout
-        android:id="@+id/editor_appbar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#141418">
-
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/editor_toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="#141418"
-            app:navigationIconTint="#FFFFFF"
-            app:menu="@menu/menu_editor"
-            app:title="@string/editor"
-            app:titleTextColor="#FFFFFF"
-            app:titleTextAppearance="@style/AppTheme.ActionBar.TitleTextStyle" />
-
-    </org.fossify.commons.views.MyAppBarLayout>
-
+    <!-- Top Action Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/activity_edit_holder"
+        android:id="@+id/top_bar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#0F0F12"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior">
-
-        <androidx.constraintlayout.widget.Barrier
-            android:id="@+id/bottom_actions_barrier"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:barrierDirection="top"
-            app:constraint_referenced_ids="bottom_editor_primary_actions,
-                                           bottom_aspect_ratios,
-                                           bottom_editor_filter_actions,
-                                           bottom_editor_crop_rotate_actions,
-                                           bottom_editor_draw_actions" />
+        android:layout_height="54dp"
+        android:paddingHorizontal="16dp"
+        app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
-            android:id="@+id/default_image_view"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            app:layout_constraintBottom_toTopOf="@id/bottom_actions_barrier"
-            app:layout_constraintEnd_toEndOf="parent"
+            android:id="@+id/btn_close"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Close"
+            android:padding="8dp"
+            android:src="@drawable/ic_miui_close"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0" />
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <com.canhub.cropper.CropImageView
-            android:id="@+id/crop_image_view"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:visibility="gone"
-            app:cropBackgroundColor="#EE000000"
-            app:cropInitialCropWindowPaddingRatio="0"
-            app:layout_constraintBottom_toTopOf="@id/bottom_actions_barrier"
+        <View
+            android:id="@+id/top_divider"
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="8dp"
+            android:background="#33FFFFFF"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@id/btn_close"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/btn_undo"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Undo"
+            android:padding="8dp"
+            android:src="@drawable/ic_miui_undo"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@id/top_divider"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageView
+            android:id="@+id/btn_redo"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Redo"
+            android:padding="8dp"
+            android:src="@drawable/ic_miui_redo"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@id/btn_undo"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/btn_save"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:fontFamily="sans-serif-medium"
+            android:padding="8dp"
+            android:text="Save"
+            android:textColor="#FFFFCE16"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0" />
-
-        <org.fossify.gallery.views.EditorDrawCanvas
-            android:id="@+id/editor_draw_canvas"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:background="@android:color/transparent"
-            android:visibility="gone"
-            app:layout_constraintBottom_toTopOf="@id/bottom_actions_barrier"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0" />
-
-        <include
-            android:id="@+id/bottom_editor_primary_actions"
-            layout="@layout/bottom_editor_primary_actions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toBottomOf="parent" />
-
-        <include
-            android:id="@+id/bottom_aspect_ratios"
-            layout="@layout/bottom_actions_aspect_ratio"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:visibility="gone"
-            app:layout_constraintBottom_toTopOf="@id/bottom_editor_crop_rotate_actions" />
-
-        <include
-            android:id="@+id/bottom_editor_filter_actions"
-            layout="@layout/bottom_editor_actions_filter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toTopOf="@id/bottom_editor_primary_actions"
-            tools:visibility="visible" />
-
-        <include
-            android:id="@+id/bottom_editor_crop_rotate_actions"
-            layout="@layout/bottom_editor_crop_rotate_actions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:layout_constraintBottom_toTopOf="@id/bottom_editor_primary_actions"
-            tools:visibility="visible" />
-
-        <include
-            android:id="@+id/bottom_editor_draw_actions"
-            layout="@layout/bottom_editor_draw_actions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:visibility="gone"
-            app:layout_constraintBottom_toTopOf="@id/bottom_editor_primary_actions"
-            tools:visibility="visible" />
+            app:layout_constraintTop_toTopOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+    <!-- Central Editor Canvas -->
+    <FrameLayout
+        android:id="@+id/canvas_holder"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toTopOf="@id/secondary_controls_barrier"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/top_bar">
+
+        <org.fossify.gallery.views.XiaomiCropCanvas
+            android:id="@+id/crop_canvas"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="visible" />
+
+        <org.fossify.gallery.views.XiaomiMarkupCanvas
+            android:id="@+id/markup_canvas"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/secondary_controls_barrier"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:barrierDirection="top"
+        app:constraint_referenced_ids="crop_controls,markup_controls" />
+
+    <!-- Crop Secondary Controls -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/crop_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#121215"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp"
+        android:visibility="visible"
+        app:layout_constraintBottom_toTopOf="@id/bottom_main_tabs">
+
+        <!-- Top sub-row: Mirror, Auto, Rotate90 -->
+        <ImageView
+            android:id="@+id/btn_crop_mirror"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="24dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Mirror"
+            android:padding="8dp"
+            android:src="@drawable/ic_miui_mirror"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/btn_crop_auto"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/miui_pill_auto_bg"
+            android:gravity="center"
+            android:paddingHorizontal="16dp"
+            android:text="Auto"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            app:layout_constraintBottom_toBottomOf="@id/btn_crop_mirror"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/btn_crop_mirror" />
+
+        <ImageView
+            android:id="@+id/btn_crop_rotate90"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="24dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Rotate 90"
+            android:padding="8dp"
+            android:src="@drawable/ic_miui_rotate90"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- Degree indicator text -->
+        <TextView
+            android:id="@+id/tv_crop_degree"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="0°"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/btn_crop_auto" />
+
+        <!-- Ticked Ruler Dial View -->
+        <org.fossify.gallery.views.XiaomiRulerView
+            android:id="@+id/crop_ruler"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="2dp"
+            app:layout_constraintTop_toBottomOf="@id/tv_crop_degree" />
+
+        <!-- Aspect ratio chips selector (expandable) -->
+        <HorizontalScrollView
+            android:id="@+id/aspect_chips_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:overScrollMode="never"
+            android:scrollbars="none"
+            android:visibility="gone"
+            app:layout_constraintTop_toBottomOf="@id/crop_ruler">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="4dp">
+
+                <TextView
+                    android:id="@+id/chip_free"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/miui_card_bg_selected"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="Free"
+                    android:textColor="#000000"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chip_1_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/miui_card_bg_normal"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="1:1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/chip_16_9"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/miui_card_bg_normal"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="16:9"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/chip_9_16"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/miui_card_bg_normal"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="9:16"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/chip_4_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/miui_card_bg_normal"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="4:3"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/chip_3_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/miui_card_bg_normal"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="3:4"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Crop Tool Cards Row (Aspect, Rotate, Horizontal, Vertical) -->
+        <LinearLayout
+            android:id="@+id/crop_cards_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            app:layout_constraintTop_toBottomOf="@id/aspect_chips_scroll">
+
+            <!-- Aspect ratio card -->
+            <LinearLayout
+                android:id="@+id/card_crop_aspect"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_crop_aspect"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_miui_aspect" />
+
+                <TextView
+                    android:id="@+id/text_crop_aspect"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Aspect"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Rotate card -->
+            <LinearLayout
+                android:id="@+id/card_crop_rotate"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_selected"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_crop_rotate"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_miui_rotate90"
+                    app:tint="#000000" />
+
+                <TextView
+                    android:id="@+id/text_crop_rotate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Rotate"
+                    android:textColor="#000000"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Horizontal Flip card -->
+            <LinearLayout
+                android:id="@+id/card_crop_flip_h"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_crop_flip_h"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_miui_mirror" />
+
+                <TextView
+                    android:id="@+id/text_crop_flip_h"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Horizontal"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Vertical Flip card -->
+            <LinearLayout
+                android:id="@+id/card_crop_flip_v"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_crop_flip_v"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:rotation="90"
+                    android:src="@drawable/ic_miui_mirror" />
+
+                <TextView
+                    android:id="@+id/text_crop_flip_v"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Vertical"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Markup Secondary Controls (Doodle, Mosaic, Eraser, Shape, Text) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/markup_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#121215"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/bottom_main_tabs">
+
+        <!-- Color Palette Row -->
+        <LinearLayout
+            android:id="@+id/markup_colors_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="4dp"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <View
+                android:id="@+id/color_yellow"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#FFFFCE16" />
+
+            <View
+                android:id="@+id/color_white"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#FFFFFF" />
+
+            <View
+                android:id="@+id/color_red"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#FF4444" />
+
+            <View
+                android:id="@+id/color_blue"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#33B5E5" />
+
+            <View
+                android:id="@+id/color_green"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#99CC00" />
+
+            <View
+                android:id="@+id/color_black"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/circle_background"
+                android:backgroundTint="#000000" />
+
+        </LinearLayout>
+
+        <!-- Markup Tool Cards Row -->
+        <LinearLayout
+            android:id="@+id/markup_cards_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            app:layout_constraintTop_toBottomOf="@id/markup_colors_row">
+
+            <!-- Doodle card -->
+            <LinearLayout
+                android:id="@+id/card_markup_doodle"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_selected"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_markup_doodle"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_miui_doodle" />
+
+                <TextView
+                    android:id="@+id/text_markup_doodle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Doodle"
+                    android:textColor="#000000"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Mosaic card -->
+            <LinearLayout
+                android:id="@+id/card_markup_mosaic"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_markup_mosaic"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_miui_mosaic" />
+
+                <TextView
+                    android:id="@+id/text_markup_mosaic"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Mosaic"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Eraser card -->
+            <LinearLayout
+                android:id="@+id/card_markup_eraser"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_markup_eraser"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_miui_eraser" />
+
+                <TextView
+                    android:id="@+id/text_markup_eraser"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Eraser"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Shape card -->
+            <LinearLayout
+                android:id="@+id/card_markup_shape"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_markup_shape"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_miui_shape" />
+
+                <TextView
+                    android:id="@+id/text_markup_shape"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Shape"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Text card -->
+            <LinearLayout
+                android:id="@+id/card_markup_text"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/miui_card_bg_normal"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/icon_markup_text"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_miui_text" />
+
+                <TextView
+                    android:id="@+id/text_markup_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Text"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Bottom Main Navigation Tabs ([ Crop ]  [ Markup ]) -->
+    <LinearLayout
+        android:id="@+id/bottom_main_tabs"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="#16161B"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="48dp"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <TextView
+            android:id="@+id/tab_crop"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="16dp"
+            android:layout_weight="1"
+            android:background="@drawable/miui_tab_selected_bg"
+            android:gravity="center"
+            android:text="Crop"
+            android:textColor="#000000"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tab_markup"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:gravity="center"
+            android:text="Markup"
+            android:textColor="#B0B0B8"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

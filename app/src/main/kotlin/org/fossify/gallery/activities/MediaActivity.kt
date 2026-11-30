@@ -180,6 +180,11 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             padBottomImeAndSystem = listOf(binding.mediaGrid)
         )
 
+        binding.mediaGrid.apply {
+            setHasFixedSize(true)
+            setItemViewCacheSize(20)
+        }
+
         if (mShowAll) {
             registerFileUpdateListener()
         }
@@ -469,17 +474,21 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             }
 
             val searchHint = if (mShowAll) {
-                getString(org.fossify.commons.R.string.search_files)
+                when {
+                    mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
+                    mIsGetVideoIntent && !mIsGetImageIntent -> "All Videos"
+                    else -> getString(org.fossify.commons.R.string.search_files)
+                }
+            } else if (mPath == RECYCLE_BIN) {
+                "System Bin"
             } else {
                 getString(org.fossify.commons.R.string.search_in_placeholder, dirName)
             }
 
             binding.mediaMenu.updateHintText(searchHint)
-            if (!mShowAll) {
-                binding.mediaMenu.toggleForceArrowBackIcon(true)
-                binding.mediaMenu.onNavigateBackClickListener = {
-                    performDefaultBack()
-                }
+            binding.mediaMenu.toggleForceArrowBackIcon(true)
+            binding.mediaMenu.onNavigateBackClickListener = {
+                finish()
             }
 
             if (mShowLoadingIndicator) {
@@ -519,8 +528,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 binding.mediaGrid.adapter = this
             }
 
-            val viewType = config.getFolderViewType(if (mShowAll) SHOW_ALL else mPath)
-            if (viewType == VIEW_TYPE_LIST && areSystemAnimationsEnabled) {
+            if (areSystemAnimationsEnabled) {
                 binding.mediaGrid.scheduleLayoutAnimation()
             }
 
@@ -973,8 +981,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
             when (config.videoPlayerType) {
                 VIDEO_PLAYER_SYSTEM -> openSystemDefaultPlayer(path)
-                VIDEO_PLAYER_APP -> if (config.gestureVideoPlayer) launchGesturePlayer(path) else openInViewPager(path)
-                else -> openInViewPager(path) // unreachable by design
+                else -> launchGesturePlayer(path)
             }
         }
     }

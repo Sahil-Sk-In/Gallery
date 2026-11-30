@@ -142,7 +142,7 @@ fun ExifInterface.copyNonDimensionAttributesTo(destination: ExifInterface) {
 
     try {
         destination.saveAttributes()
-    } catch (_: Exception) {
+    } catch (ignored: Exception) {
     }
 }
 
@@ -151,7 +151,7 @@ fun Context.readExif(uri: Uri): ExifInterface? {
     return try {
         inputStream = contentResolver.openInputStream(uri)
         ExifInterface(inputStream!!)
-    } catch (_: Exception) {
+    } catch (ignored: Exception) {
         null
     } finally {
         inputStream?.close()

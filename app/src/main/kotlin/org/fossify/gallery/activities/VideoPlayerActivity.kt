@@ -8,6 +8,8 @@ import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
+import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
 import android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 import android.content.res.Configuration
 import android.graphics.Color
@@ -110,6 +112,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mWasVideoStarted = false
     private var mIsDragged = false
     private var mIsOrientationLocked = false
+    private var mHasAutoRotatedMovie = false
     private var mHasAudio = true
     private var mScreenWidth = 0
     private var mCurrTime = 0L
@@ -237,6 +240,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         super.onConfigurationChanged(newConfig)
         setVideoSize()
         initTimeHolder()
+        val isLandscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(
+            if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector
+        )
         binding.videoSurfaceFrame.onGlobalLayout {
             binding.videoSurfaceFrame.controller.resetState()
         }
@@ -282,6 +289,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         binding.bottomVideoTimeHolder.videoDuration.setOnClickListener { doSkip(true) }
         binding.bottomVideoTimeHolder.videoTogglePlayPause.setOnClickListener { togglePlayPause() }
         binding.bottomVideoTimeHolder.videoPlaybackSpeed.setOnClickListener { showPlaybackSpeedPicker() }
+        binding.bottomVideoTimeHolder.videoFullscreenToggle.setOnClickListener { toggleFullscreenOrientation() }
         binding.bottomVideoTimeHolder.videoToggleMute.setOnClickListener {
             config.muteVideos = !config.muteVideos
             updatePlayerMuteState(showToast = true)
@@ -439,6 +447,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 mVideoSize.x = videoSize.width
                 mVideoSize.y = videoSize.height
                 setVideoSize()
+                checkAutoRotateMovie(videoSize.width, videoSize.height)
             }
 
             override fun onPlayerErrorChanged(error: PlaybackException?) {
@@ -466,6 +475,14 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoTogglePlayPause.beVisible()
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.beVisible()
             binding.bottomVideoTimeHolder.videoToggleMute.beVisible()
+            binding.bottomVideoTimeHolder.videoFullscreenToggle.beVisible()
+            val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(
+                if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector
+            )
+            if (mVideoSize.x > 0 && mVideoSize.y > 0) {
+                checkAutoRotateMovie(mVideoSize.x, mVideoSize.y)
+            }
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.text =
                 "${DecimalFormat("#.##").format(config.playbackSpeed)}x"
             mDuration = mExoPlayer!!.duration
@@ -487,10 +504,11 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     private fun handleDoubleTap(x: Float) {
-        val instantWidth = mScreenWidth / 7
+        val leftZone = mScreenWidth * 0.35f
+        val rightZone = mScreenWidth * 0.65f
         when {
-            x <= instantWidth -> doSkip(false)
-            x >= mScreenWidth - instantWidth -> doSkip(true)
+            x <= leftZone -> doSkip(false)
+            x >= rightZone -> doSkip(true)
             else -> togglePlayPause()
         }
     }
@@ -624,11 +642,11 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         val multiplier = if (screenWidth > screenHeight) 0.5 else 0.8
         mScreenWidth = (screenWidth * multiplier).toInt()
 
-        if (config.screenRotation == ROTATE_BY_ASPECT_RATIO) {
-            if (mVideoSize.x > mVideoSize.y) {
-                requestedOrientation = SCREEN_ORIENTATION_LANDSCAPE
-            } else if (mVideoSize.x < mVideoSize.y) {
-                requestedOrientation = SCREEN_ORIENTATION_PORTRAIT
+        if (!mIsOrientationLocked) {
+            if (mVideoSize.x > mVideoSize.y && mVideoSize.y > 0) {
+                requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } else if (mVideoSize.x < mVideoSize.y && mVideoSize.x > 0) {
+                requestedOrientation = SCREEN_ORIENTATION_SENSOR_PORTRAIT
             }
         }
     }
@@ -636,6 +654,35 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private fun toggleOrientation(orientation: Int) {
         mIsOrientationLocked = orientation != SCREEN_ORIENTATION_UNSPECIFIED
         requestedOrientation = orientation
+    }
+
+    private fun checkAutoRotateMovie(width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || mHasAutoRotatedMovie) return
+        val isMovie = width > height
+        if (!mIsOrientationLocked) {
+            mHasAutoRotatedMovie = true
+            if (isMovie) {
+                requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_minimize_vector)
+                fullscreenToggled(true)
+            } else {
+                requestedOrientation = SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_maximize_vector)
+            }
+        }
+    }
+
+    private fun toggleFullscreenOrientation() {
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        mIsOrientationLocked = true
+        if (isLandscape) {
+            requestedOrientation = SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_maximize_vector)
+        } else {
+            requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_minimize_vector)
+            fullscreenToggled(true)
+        }
     }
 
     private fun toggleFullscreen() {
@@ -661,6 +708,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
             binding.bottomVideoTimeHolder.videoToggleMute,
+            binding.bottomVideoTimeHolder.videoFullscreenToggle,
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoSeekbar,
             binding.bottomVideoTimeHolder.videoDuration,
@@ -675,6 +723,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
             binding.bottomVideoTimeHolder.videoToggleMute,
+            binding.bottomVideoTimeHolder.videoFullscreenToggle,
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoDuration,
         ).forEach {
@@ -746,10 +795,20 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         }
 
         val curr = mExoPlayer!!.currentPosition
+        val skipSeconds = (FAST_FORWARD_VIDEO_MS / 1000).toInt()
         var newPosition =
             if (forward) curr + FAST_FORWARD_VIDEO_MS else curr - FAST_FORWARD_VIDEO_MS
         newPosition = newPosition.coerceIn(0, mExoPlayer!!.duration)
         setPosition(newPosition)
+
+        binding.slideInfo.apply {
+            text = if (forward) "+$skipSeconds sec" else "-$skipSeconds sec"
+            alpha = 1f
+            animate().alpha(0f).setStartDelay(650).setDuration(250).start()
+        }
+        try {
+            binding.root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        } catch (ignored: Exception) {}
     }
 
     private fun handleEvent(event: MotionEvent) {

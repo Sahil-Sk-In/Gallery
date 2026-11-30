@@ -991,7 +991,7 @@ fun BaseSimpleActivity.writeBitmapToCache(
             try {
                 it.write(bytes.toByteArray())
                 callback(newPath)
-            } catch (_: Exception) {
+            } catch (ignored: Exception) {
                 callback(null)
             } finally {
                 it.close()
@@ -1071,4 +1071,41 @@ fun Activity.proposeNewFilePath(uri: Uri): Pair<String, Boolean> {
     }
 
     return Pair(newPath, shouldAppendFilename)
+}
+
+fun Activity.launchGoogleLens(uri: Uri) {
+    try {
+        val lensIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "image/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            setPackage("com.google.ar.lens")
+        }
+        if (lensIntent.resolveActivity(packageManager) != null) {
+            startActivity(lensIntent)
+            return
+        }
+    } catch (ignored: Exception) {}
+
+    try {
+        val googleSearchIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "image/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            setPackage("com.google.android.googlequicksearchbox")
+        }
+        if (googleSearchIntent.resolveActivity(packageManager) != null) {
+            startActivity(googleSearchIntent)
+            return
+        }
+    } catch (ignored: Exception) {}
+
+    try {
+        val chooserIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/*"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(chooserIntent, "Open with Google Lens"))
+    } catch (e: Exception) {
+        showErrorToast(e)
+    }
 }

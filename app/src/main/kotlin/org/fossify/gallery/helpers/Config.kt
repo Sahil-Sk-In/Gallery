@@ -202,7 +202,7 @@ class Config(context: Context) : BaseConfig(context) {
         set(markFavoriteItems) = prefs.edit().putBoolean(MARK_FAVORITE_ITEMS, markFavoriteItems).apply()
 
     var screenRotation: Int
-        get() = prefs.getInt(SCREEN_ROTATION, ROTATE_BY_SYSTEM_SETTING)
+        get() = prefs.getInt(SCREEN_ROTATION, ROTATE_BY_ASPECT_RATIO)
         set(screenRotation) = prefs.edit().putInt(SCREEN_ROTATION, screenRotation).apply()
 
     var fileLoadingPriority: Int
@@ -218,12 +218,12 @@ class Config(context: Context) : BaseConfig(context) {
         set(muteVideos) = prefs.edit().putBoolean(MUTE_VIDEOS, muteVideos).apply()
 
     var gestureVideoPlayer: Boolean
-        get() = prefs.getBoolean(GESTURE_VIDEO_PLAYER, false)
+        get() = prefs.getBoolean(GESTURE_VIDEO_PLAYER, true)
         set(gestureVideoPlayer) = prefs.edit().putBoolean(GESTURE_VIDEO_PLAYER, gestureVideoPlayer)
             .apply()
 
     var videoPlayerType: Int
-        get() = prefs.getInt(VIDEO_PLAYER_TYPE, if (appRunCount <= 1) VIDEO_PLAYER_APP else VIDEO_PLAYER_SYSTEM)
+        get() = prefs.getInt(VIDEO_PLAYER_TYPE, VIDEO_PLAYER_APP)
         set(videoPlayerType) = prefs.edit().putInt(VIDEO_PLAYER_TYPE, videoPlayerType).apply()
 
     var displayFileNames: Boolean

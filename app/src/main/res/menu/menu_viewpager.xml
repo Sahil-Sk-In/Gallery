@@ -20,6 +20,11 @@
         android:title="@string/share"
         app:showAsAction="always" />
     <item
+        android:id="@+id/menu_google_lens"
+        android:icon="@drawable/ic_google_lens"
+        android:title="Google Lens"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/menu_rotate"
         android:icon="@drawable/ic_rotate_right_vector"
         android:title="@string/rotate"

@@ -1,189 +1,77 @@
 package org.fossify.gallery.activities
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Point
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
 import android.provider.MediaStore
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.widget.EditText
+import android.widget.TextView
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.DecodeFormat
-import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
-import com.canhub.cropper.CropImageView
-import com.zomato.photofilters.FilterPack
-import com.zomato.photofilters.imageprocessors.Filter
-import org.fossify.commons.dialogs.ColorPickerDialog
-import org.fossify.commons.extensions.applyColorFilter
-import org.fossify.commons.extensions.setFillWithStroke
-import org.fossify.commons.extensions.beGone
-import org.fossify.commons.extensions.beGoneIf
-import org.fossify.commons.extensions.beVisible
-import org.fossify.commons.extensions.beVisibleIf
-import org.fossify.commons.extensions.checkAppSideloading
-import org.fossify.commons.extensions.getCompressionFormat
-import org.fossify.commons.extensions.getFileOutputStream
-import org.fossify.commons.extensions.getFilenameFromPath
-import org.fossify.commons.extensions.getProperBackgroundColor
-import org.fossify.commons.extensions.getProperPrimaryColor
-import org.fossify.commons.extensions.getProperTextColor
-import org.fossify.commons.extensions.getRealPathFromURI
-import org.fossify.commons.extensions.isGone
-import org.fossify.commons.extensions.isPathOnOTG
-import org.fossify.commons.extensions.isVisible
-import org.fossify.commons.extensions.onGlobalLayout
-import org.fossify.commons.extensions.onSeekBarChangeListener
-import org.fossify.commons.extensions.rescanPaths
-import org.fossify.commons.extensions.sharePathIntent
-import org.fossify.commons.extensions.showErrorToast
-import org.fossify.commons.extensions.toast
-import org.fossify.commons.extensions.viewBinding
-import org.fossify.commons.helpers.NavigationIcon
+import org.fossify.commons.dialogs.SaveAsDialog
+import org.fossify.commons.extensions.*
 import org.fossify.commons.helpers.REAL_FILE_PATH
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FileDirItem
-import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
-import org.fossify.gallery.adapters.FiltersAdapter
 import org.fossify.gallery.databinding.ActivityEditBinding
-import org.fossify.gallery.dialogs.OtherAspectRatioDialog
-import org.fossify.gallery.dialogs.ResizeDialog
-import org.fossify.gallery.dialogs.SaveAsDialog
-import org.fossify.gallery.extensions.config
-import org.fossify.gallery.extensions.ensureWritablePath
-import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.extensions.getCompressionFormatFromUri
-import org.fossify.gallery.extensions.openEditor
 import org.fossify.gallery.extensions.proposeNewFilePath
-import org.fossify.gallery.extensions.readExif
-import org.fossify.gallery.extensions.resolveUriScheme
-import org.fossify.gallery.extensions.showContentDescriptionOnLongClick
-import org.fossify.gallery.extensions.writeBitmapToCache
-import org.fossify.gallery.extensions.writeExif
-import org.fossify.gallery.helpers.ASPECT_RATIO_FOUR_THREE
-import org.fossify.gallery.helpers.ASPECT_RATIO_FREE
-import org.fossify.gallery.helpers.ASPECT_RATIO_ONE_ONE
-import org.fossify.gallery.helpers.ASPECT_RATIO_OTHER
-import org.fossify.gallery.helpers.ASPECT_RATIO_SIXTEEN_NINE
-import org.fossify.gallery.helpers.ColorModeHelper
-import org.fossify.gallery.helpers.FilterThumbnailsManager
+import org.fossify.gallery.extensions.fixDateTaken
 import org.fossify.gallery.helpers.getPermissionToRequest
-import org.fossify.gallery.models.FilterItem
+import org.fossify.gallery.extensions.readExif
+import org.fossify.gallery.extensions.writeExif
+import org.fossify.gallery.views.XiaomiCropCanvas
+import org.fossify.gallery.views.XiaomiMarkupCanvas
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
-import kotlin.math.max
+import kotlin.math.roundToInt
 
-class EditActivity : BaseCropActivity() {
-    companion object {
-        init {
-            System.loadLibrary("NativeImageProcessor")
-        }
+class EditActivity : SimpleActivity() {
 
-        private const val ASPECT_X = "aspectX"
-        private const val ASPECT_Y = "aspectY"
-        private const val CROP = "crop"
-
-        // constants for bottom primary action groups
-        private const val PRIMARY_ACTION_NONE = 0
-        private const val PRIMARY_ACTION_FILTER = 1
-        private const val PRIMARY_ACTION_CROP_ROTATE = 2
-        private const val PRIMARY_ACTION_DRAW = 3
-
-        private const val CROP_ROTATE_NONE = 0
-        private const val CROP_ROTATE_ASPECT_RATIO = 1
-    }
-
-    private lateinit var saveUri: Uri
-    private var uri: Uri? = null
-    private var resizeWidth = 0
-    private var resizeHeight = 0
-    private var drawColor = 0
-    private var lastOtherAspectRatio: Pair<Float, Float>? = null
-    private var currPrimaryAction = PRIMARY_ACTION_NONE
-    private var currCropRotateAction = CROP_ROTATE_ASPECT_RATIO
-    private var currAspectRatio = ASPECT_RATIO_FREE
-    private var isCropIntent = false
-    private var isEditingWithThirdParty = false
-    private var isSharingBitmap = false
-    private var wasDrawCanvasPositioned = false
-    private var oldExif: ExifInterface? = null
-    private var filterInitialBitmap: Bitmap? = null
-    private var originalUri: Uri? = null
     private val binding by viewBinding(ActivityEditBinding::inflate)
+    private var uri: Uri? = null
+    private var originalUri: Uri? = null
+    private var saveUri: Uri? = null
+    private var oldExif: ExifInterface? = null
+    private var loadedBitmap: Bitmap? = null
 
-    private var overwriteRequested = false
-
-    override val cropImageView: CropImageView
-        get() = binding.cropImageView
+    private var isCropTab = true
+    private var currentShapeIndex = 0
+    private val shapeModes = listOf(
+        Pair(XiaomiMarkupCanvas.Mode.SHAPE_ARROW, "Arrow"),
+        Pair(XiaomiMarkupCanvas.Mode.SHAPE_RECT, "Rect"),
+        Pair(XiaomiMarkupCanvas.Mode.SHAPE_CIRCLE, "Circle")
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
-        isCropIntent = intent.extras?.get(CROP) == "true"
+
         setupEdgeToEdge(
-            padBottomSystem = listOf(
-                if (isCropIntent) {
-                    binding.bottomEditorCropRotateActions.root
-                } else {
-                    binding.bottomEditorPrimaryActions.root
-                }
-            )
+            padTopSystem = listOf(binding.topBar),
+            padBottomSystem = listOf(binding.bottomMainTabs)
         )
 
-        if (checkAppSideloading()) {
-            return
-        }
-
-        setupOptionsMenu()
-        handlePermission(getPermissionToRequest()) {
-            if (!it) {
+        handlePermission(getPermissionToRequest()) { granted ->
+            if (!granted) {
                 toast(org.fossify.commons.R.string.no_storage_permissions)
                 finish()
+                return@handlePermission
             }
-            initEditActivity()
+            initEditor()
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        isEditingWithThirdParty = false
-        binding.bottomEditorDrawActions.bottomDrawWidth.setColors(getProperTextColor(), getProperPrimaryColor(), getProperBackgroundColor())
-        setupTopAppBar(binding.editorAppbar, NavigationIcon.Arrow)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (isEditingWithThirdParty) {
-            finish()
-        }
-    }
-
-    private fun setupOptionsMenu() {
-        binding.editorToolbar.setOnMenuItemClickListener { menuItem ->
-            when (menuItem.itemId) {
-                R.id.save_as -> startSaveFlow(overwrite = false)
-                R.id.overwrite_original -> startSaveFlow(overwrite = true)
-                R.id.edit -> editWith()
-                R.id.share -> shareImage()
-                else -> return@setOnMenuItemClickListener false
-            }
-            return@setOnMenuItemClickListener true
-        }
-    }
-
-    private fun initEditActivity() {
+    private fun initEditor() {
         if (intent.data == null) {
             toast(R.string.invalid_image_path)
             finish()
@@ -192,740 +80,414 @@ class EditActivity : BaseCropActivity() {
 
         uri = intent.data!!
         originalUri = uri
-        if (uri!!.scheme != "file" && uri!!.scheme != "content") {
-            toast(R.string.unknown_file_location)
-            finish()
-            return
-        }
 
         val extras = intent.extras
         if (extras?.containsKey(REAL_FILE_PATH) == true) {
-            val realPath = intent.extras!!.getString(REAL_FILE_PATH)
-            uri = when {
-                isPathOnOTG(realPath!!) -> uri
-                realPath.startsWith("file:/") -> realPath.toUri()
-                else -> Uri.fromFile(File(realPath))
+            val realPath = extras.getString(REAL_FILE_PATH)
+            if (realPath != null) {
+                uri = when {
+                    isPathOnOTG(realPath) -> uri
+                    realPath.startsWith("file:/") -> realPath.toUri()
+                    else -> Uri.fromFile(File(realPath))
+                }
             }
         } else {
-            (getRealPathFromURI(uri!!))?.apply {
+            getRealPathFromURI(uri!!)?.apply {
                 uri = Uri.fromFile(File(this))
             }
         }
 
         saveUri = when {
-            extras?.containsKey(MediaStore.EXTRA_OUTPUT) == true
-                    && extras.get(MediaStore.EXTRA_OUTPUT) is Uri -> extras.get(MediaStore.EXTRA_OUTPUT) as Uri
-            else -> uri!!
+            extras?.containsKey(MediaStore.EXTRA_OUTPUT) == true && extras.get(MediaStore.EXTRA_OUTPUT) is Uri ->
+                extras.get(MediaStore.EXTRA_OUTPUT) as Uri
+            else -> uri
         }
-
-        if (isCropIntent) {
-            binding.bottomEditorPrimaryActions.root.beGone()
-
-            val params = binding.bottomEditorCropRotateActions.root.layoutParams as? ConstraintLayout.LayoutParams
-            if (params != null) {
-                params.bottomToBottom = binding.activityEditHolder.id
-                binding.bottomEditorCropRotateActions.root.layoutParams = params
-            }
-
-            binding.editorToolbar.menu.findItem(R.id.overwrite_original).isVisible = false
-        }
-
-        loadDefaultImageView()
-        setupBottomActions()
-
-        if (config.lastEditorCropAspectRatio == ASPECT_RATIO_OTHER) {
-            if (config.lastEditorCropOtherAspectRatioX == 0f) {
-                config.lastEditorCropOtherAspectRatioX = 1f
-            }
-
-            if (config.lastEditorCropOtherAspectRatioY == 0f) {
-                config.lastEditorCropOtherAspectRatioY = 1f
-            }
-
-            lastOtherAspectRatio = Pair(config.lastEditorCropOtherAspectRatioX, config.lastEditorCropOtherAspectRatioY)
-        }
-        updateAspectRatio(config.lastEditorCropAspectRatio)
-        binding.cropImageView.guidelines = CropImageView.Guidelines.ON
-        binding.bottomAspectRatios.root.beVisible()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        ColorModeHelper.resetColorMode(this)
-    }
-
-    private fun loadDefaultImageView() {
-        binding.defaultImageView.beVisible()
-        binding.cropImageView.beGone()
-        binding.editorDrawCanvas.beGone()
-
-        val options = RequestOptions()
-            .skipMemoryCache(true)
-            .diskCacheStrategy(DiskCacheStrategy.NONE)
-
-        Glide.with(this)
-            .asBitmap()
-            .load(uri)
-            .apply(options)
-            .listener(object : RequestListener<Bitmap> {
-                override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Bitmap>, isFirstResource: Boolean): Boolean {
-                    ColorModeHelper.resetColorMode(this@EditActivity)
-                    if (uri != originalUri) {
-                        uri = originalUri
-                        Handler().post {
-                            loadDefaultImageView()
-                        }
-                    }
-                    return false
-                }
-
-                override fun onResourceReady(
-                    bitmap: Bitmap,
-                    model: Any,
-                    target: Target<Bitmap>,
-                    dataSource: DataSource,
-                    isFirstResource: Boolean
-                ): Boolean {
-                    ColorModeHelper.setColorModeForImage(this@EditActivity, bitmap, config.ultraHdrRendering)
-                    val currentFilter = getFiltersAdapter()?.getCurrentFilter()
-                    if (filterInitialBitmap == null) {
-                        loadCropImageView()
-                        bottomCropRotateClicked()
-                    }
-
-                    if (filterInitialBitmap != null && currentFilter != null && currentFilter.filter.name != getString(org.fossify.commons.R.string.none)) {
-                        binding.defaultImageView.onGlobalLayout {
-                            applyFilter(currentFilter)
-                        }
-                    } else {
-                        filterInitialBitmap = bitmap
-                    }
-
-                    if (isCropIntent) {
-                        binding.bottomEditorPrimaryActions.bottomPrimaryFilter.beGone()
-                        binding.bottomEditorPrimaryActions.bottomPrimaryDraw.beGone()
-                    }
-
-                    return false
-                }
-            }).into(binding.defaultImageView)
-    }
-
-    private fun loadCropImageView() {
-        binding.defaultImageView.beGone()
-        binding.editorDrawCanvas.beGone()
-        binding.cropImageView.apply {
-            beVisible()
-            setImageUriAsync(uri)
-            guidelines = CropImageView.Guidelines.ON
-
-            if (isCropIntent && shouldCropSquare()) {
-                currAspectRatio = ASPECT_RATIO_ONE_ONE
-                setFixedAspectRatio(true)
-                binding.bottomEditorCropRotateActions.bottomAspectRatio.beGone()
-            }
-        }
-    }
-
-    private fun loadDrawCanvas() {
-        binding.defaultImageView.beGone()
-        binding.cropImageView.beGone()
-        binding.editorDrawCanvas.beVisible()
-
-        if (!wasDrawCanvasPositioned) {
-            wasDrawCanvasPositioned = true
-            binding.editorDrawCanvas.onGlobalLayout {
-                ensureBackgroundThread {
-                    fillCanvasBackground()
-                }
-            }
-        }
-    }
-
-    private fun fillCanvasBackground() {
-        val size = Point()
-        windowManager.defaultDisplay.getSize(size)
-        val options = RequestOptions()
-            .format(DecodeFormat.PREFER_ARGB_8888)
-            .skipMemoryCache(true)
-            .diskCacheStrategy(DiskCacheStrategy.NONE)
-            .fitCenter()
 
         try {
-            val builder = Glide.with(applicationContext)
-                .asBitmap()
-                .load(uri)
-                .apply(options)
-                .into(binding.editorDrawCanvas.width, binding.editorDrawCanvas.height)
+            oldExif = uri?.let { readExif(it) }
+        } catch (ignored: Exception) {}
 
-            val bitmap = builder.get()
-            runOnUiThread {
-                binding.editorDrawCanvas.apply {
-                    updateBackgroundBitmap(bitmap)
-                    layoutParams.width = bitmap.width
-                    layoutParams.height = bitmap.height
-                    y = (height - bitmap.height) / 2f
-                    requestLayout()
-                }
-            }
-        } catch (e: Exception) {
-            showErrorToast(e)
-        }
+        loadBitmap()
+        setupTopBar()
+        setupBottomMainTabs()
+        setupCropControls()
+        setupMarkupControls()
     }
 
-    private fun setOldExif() {
-        oldExif = readExif(uri!!)
-    }
-
-    private fun startSaveFlow(overwrite: Boolean) {
-        overwriteRequested = overwrite
-        setOldExif()
-        when {
-            binding.cropImageView.isVisible() -> cropImage()
-            binding.editorDrawCanvas.isVisible() -> saveDrawnImage()
-            else -> saveFilteredImage(overwrite)
-        }
-    }
-
-    private fun saveDrawnImage() {
-        saveBitmap(
-            overwrite = overwriteRequested,
-            bitmap = binding.editorDrawCanvas.getBitmap()
-        )
-    }
-
-    override fun onImageCropped(bitmap: Bitmap?, error: Exception?) {
-        if (isFinishing || isDestroyed) return
-        if (error != null || bitmap == null) {
-            toast("${getString(R.string.image_editing_failed)}: ${error?.message}")
-            return
-        }
-
-        setOldExif()
-
-        if (isSharingBitmap) {
-            isSharingBitmap = false
-            shareBitmap(bitmap)
-            return
-        }
-
-        if (isCropIntent) {
-            resolveUriScheme(
-                uri = saveUri,
-                onPath = { saveBitmapToPath(bitmap, it, true) },
-                onContentUri = {
-                    saveBitmapToContentUri(bitmap, it, showSavingToast = true, isCropCommit = true)
-                }
-            )
-            return
-        }
-
-        saveBitmap(overwriteRequested, bitmap, showSavingToast = true)
-    }
-
-    private fun getOriginalBitmap(): Bitmap {
-        return Glide.with(applicationContext)
-            .asBitmap()
-            .load(uri)
-            .submit(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
-            .get()
-    }
-
-    private fun withFilteredImage(callback: (Bitmap) -> Unit) {
-        val currentFilter = getFiltersAdapter()?.getCurrentFilter()?.filter ?: return
-        freeMemory()
+    private fun loadBitmap() {
         ensureBackgroundThread {
             try {
-                val original = getOriginalBitmap()
-                currentFilter.processFilter(original)
-                callback(original)
-            } catch (_: OutOfMemoryError) {
-                toast(org.fossify.commons.R.string.out_of_memory_error)
-            }
-        }
-    }
+                val bmp = Glide.with(applicationContext)
+                    .asBitmap()
+                    .load(uri)
+                    .submit(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
+                    .get()
 
-    private fun saveFilteredImage(overwrite: Boolean) {
-        if (overwrite) {
-            withFilteredImage {
-                saveBitmap(true, it)
-            }
-        } else {
-            resolveSaveAsPath { path ->
-                withFilteredImage {
-                    saveBitmapToPath(it, path, showSavingToast = true)
+                loadedBitmap = bmp
+                runOnUiThread {
+                    binding.cropCanvas.baseBitmap = bmp
+                    binding.markupCanvas.baseBitmap = bmp
                 }
-            }
-        }
-    }
-
-    private fun shareImage() {
-        ensureBackgroundThread {
-            when {
-                binding.defaultImageView.isVisible() -> {
-                    val currentFilter = getFiltersAdapter()?.getCurrentFilter()
-                    if (currentFilter == null) {
-                        toast(org.fossify.commons.R.string.unknown_error_occurred)
-                        return@ensureBackgroundThread
-                    }
-
-                    val originalBitmap = getOriginalBitmap()
-                    currentFilter.filter.processFilter(originalBitmap)
-                    shareBitmap(originalBitmap)
-                }
-
-                binding.cropImageView.isVisible() -> {
-                    isSharingBitmap = true
-                    runOnUiThread {
-                        cropImage()
-                    }
-                }
-
-                binding.editorDrawCanvas.isVisible() -> shareBitmap(binding.editorDrawCanvas.getBitmap())
-            }
-        }
-    }
-
-    private fun shareBitmap(bitmap: Bitmap) {
-        writeBitmapToCache(saveUri, bitmap) {
-            if (it != null) {
-                sharePathIntent(it, BuildConfig.APPLICATION_ID)
-            } else {
-                toast(org.fossify.commons.R.string.unknown_error_occurred)
-            }
-        }
-    }
-
-    private fun getFiltersAdapter(): FiltersAdapter? {
-        return binding.bottomEditorFilterActions.bottomActionsFilterList.adapter as? FiltersAdapter
-    }
-
-    private fun setupBottomActions() {
-        setupPrimaryActionButtons()
-        setupCropRotateActionButtons()
-        setupAspectRatioButtons()
-        setupDrawButtons()
-    }
-
-    private fun setupPrimaryActionButtons() {
-        binding.bottomEditorPrimaryActions.bottomPrimaryFilter.setOnClickListener {
-            bottomFilterClicked()
-        }
-
-        binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate.setOnClickListener {
-            bottomCropRotateClicked()
-        }
-
-        binding.bottomEditorPrimaryActions.bottomPrimaryDraw.setOnClickListener {
-            bottomDrawClicked()
-        }
-        arrayOf(
-            binding.bottomEditorPrimaryActions.bottomPrimaryFilter,
-            binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate,
-            binding.bottomEditorPrimaryActions.bottomPrimaryDraw
-        ).forEach {
-            it.showContentDescriptionOnLongClick()
-        }
-    }
-
-    private fun bottomFilterClicked() {
-        currPrimaryAction = if (currPrimaryAction == PRIMARY_ACTION_FILTER) {
-            PRIMARY_ACTION_NONE
-        } else {
-            PRIMARY_ACTION_FILTER
-        }
-        updatePrimaryActionButtons()
-    }
-
-    private fun bottomCropRotateClicked() {
-        currPrimaryAction = if (currPrimaryAction == PRIMARY_ACTION_CROP_ROTATE) {
-            PRIMARY_ACTION_NONE
-        } else {
-            PRIMARY_ACTION_CROP_ROTATE
-        }
-        updatePrimaryActionButtons()
-    }
-
-    private fun bottomDrawClicked() {
-        currPrimaryAction = if (currPrimaryAction == PRIMARY_ACTION_DRAW) {
-            PRIMARY_ACTION_NONE
-        } else {
-            PRIMARY_ACTION_DRAW
-        }
-        updatePrimaryActionButtons()
-    }
-
-    private fun setupCropRotateActionButtons() {
-        binding.bottomEditorCropRotateActions.bottomRotate.setOnClickListener {
-            binding.cropImageView.rotateImage(90)
-        }
-
-        binding.bottomEditorCropRotateActions.bottomResize.beGoneIf(isCropIntent)
-        binding.bottomEditorCropRotateActions.bottomResize.setOnClickListener {
-            resizeImage()
-        }
-
-        binding.bottomEditorCropRotateActions.bottomFlipHorizontally.setOnClickListener {
-            binding.cropImageView.flipImageHorizontally()
-        }
-
-        binding.bottomEditorCropRotateActions.bottomFlipVertically.setOnClickListener {
-            binding.cropImageView.flipImageVertically()
-        }
-
-        binding.bottomEditorCropRotateActions.bottomAspectRatio.setOnClickListener {
-            currCropRotateAction = if (currCropRotateAction == CROP_ROTATE_ASPECT_RATIO) {
-                binding.cropImageView.guidelines = CropImageView.Guidelines.OFF
-                binding.bottomAspectRatios.root.beGone()
-                CROP_ROTATE_NONE
-            } else {
-                binding.cropImageView.guidelines = CropImageView.Guidelines.ON
-                binding.bottomAspectRatios.root.beVisible()
-                CROP_ROTATE_ASPECT_RATIO
-            }
-            updateCropRotateActionButtons()
-        }
-
-        arrayOf(
-            binding.bottomEditorCropRotateActions.bottomRotate,
-            binding.bottomEditorCropRotateActions.bottomResize,
-            binding.bottomEditorCropRotateActions.bottomFlipHorizontally,
-            binding.bottomEditorCropRotateActions.bottomFlipVertically,
-            binding.bottomEditorCropRotateActions.bottomAspectRatio
-        ).forEach {
-            it.showContentDescriptionOnLongClick()
-            it.applyColorFilter(Color.parseColor("#E2E8F0"))
-        }
-    }
-
-    private fun setupAspectRatioButtons() {
-        binding.bottomAspectRatios.bottomAspectRatioFree.setOnClickListener {
-            updateAspectRatio(ASPECT_RATIO_FREE)
-        }
-
-        binding.bottomAspectRatios.bottomAspectRatioOneOne.setOnClickListener {
-            updateAspectRatio(ASPECT_RATIO_ONE_ONE)
-        }
-
-        binding.bottomAspectRatios.bottomAspectRatioFourThree.setOnClickListener {
-            updateAspectRatio(ASPECT_RATIO_FOUR_THREE)
-        }
-
-        binding.bottomAspectRatios.bottomAspectRatioSixteenNine.setOnClickListener {
-            updateAspectRatio(ASPECT_RATIO_SIXTEEN_NINE)
-        }
-
-        binding.bottomAspectRatios.bottomAspectRatioOther.setOnClickListener {
-            OtherAspectRatioDialog(this, lastOtherAspectRatio) {
-                lastOtherAspectRatio = it
-                config.lastEditorCropOtherAspectRatioX = it.first
-                config.lastEditorCropOtherAspectRatioY = it.second
-                updateAspectRatio(ASPECT_RATIO_OTHER)
-            }
-        }
-
-        updateAspectRatioButtons()
-    }
-
-    private fun setupDrawButtons() {
-        updateDrawColor(config.lastEditorDrawColor)
-        binding.bottomEditorDrawActions.bottomDrawWidth.progress = config.lastEditorBrushSize
-        updateBrushSize(config.lastEditorBrushSize)
-
-        binding.bottomEditorDrawActions.bottomDrawColorClickable.setOnClickListener {
-            ColorPickerDialog(this, drawColor) { wasPositivePressed, color ->
-                if (wasPositivePressed) {
-                    updateDrawColor(color)
-                }
-            }
-        }
-
-        binding.bottomEditorDrawActions.bottomDrawWidth.onSeekBarChangeListener {
-            config.lastEditorBrushSize = it
-            updateBrushSize(it)
-        }
-
-        binding.bottomEditorDrawActions.bottomDrawUndo.setOnClickListener {
-            binding.editorDrawCanvas.undo()
-        }
-    }
-
-    private fun updateBrushSize(percent: Int) {
-        binding.editorDrawCanvas.updateBrushSize(percent)
-        val scale = max(0.03f, percent / 100f)
-        binding.bottomEditorDrawActions.bottomDrawColor.scaleX = scale
-        binding.bottomEditorDrawActions.bottomDrawColor.scaleY = scale
-    }
-
-    private fun updatePrimaryActionButtons() {
-        if (binding.cropImageView.isGone() && currPrimaryAction == PRIMARY_ACTION_CROP_ROTATE) {
-            loadCropImageView()
-        } else if (binding.defaultImageView.isGone() && currPrimaryAction == PRIMARY_ACTION_FILTER) {
-            loadDefaultImageView()
-        } else if (binding.editorDrawCanvas.isGone() && currPrimaryAction == PRIMARY_ACTION_DRAW) {
-            loadDrawCanvas()
-        }
-
-        arrayOf(
-            binding.bottomEditorPrimaryActions.bottomPrimaryFilter,
-            binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate,
-            binding.bottomEditorPrimaryActions.bottomPrimaryDraw
-        ).forEach {
-            it.setBackgroundResource(R.drawable.editor_btn_rounded_bg)
-            it.applyColorFilter(Color.parseColor("#9EA3B0"))
-        }
-
-        val currentPrimaryActionButton = when (currPrimaryAction) {
-            PRIMARY_ACTION_FILTER -> binding.bottomEditorPrimaryActions.bottomPrimaryFilter
-            PRIMARY_ACTION_CROP_ROTATE -> binding.bottomEditorPrimaryActions.bottomPrimaryCropRotate
-            PRIMARY_ACTION_DRAW -> binding.bottomEditorPrimaryActions.bottomPrimaryDraw
-            else -> null
-        }
-
-        currentPrimaryActionButton?.apply {
-            setBackgroundResource(R.drawable.editor_btn_active_bg)
-            applyColorFilter(getProperPrimaryColor())
-        }
-        binding.bottomEditorFilterActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_FILTER)
-        binding.bottomEditorCropRotateActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_CROP_ROTATE)
-        binding.bottomEditorDrawActions.root.beVisibleIf(currPrimaryAction == PRIMARY_ACTION_DRAW)
-
-        if (currPrimaryAction == PRIMARY_ACTION_FILTER && binding.bottomEditorFilterActions.bottomActionsFilterList.adapter == null) {
-            ensureBackgroundThread {
-                val thumbnailSize = resources.getDimension(R.dimen.bottom_filters_thumbnail_size).toInt()
-
-                val bitmap = try {
-                    Glide.with(this)
-                        .asBitmap()
-                        .load(uri).listener(object : RequestListener<Bitmap> {
-                            override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Bitmap>, isFirstResource: Boolean): Boolean {
-                                showErrorToast(e.toString())
-                                return false
-                            }
-
-                            override fun onResourceReady(
-                                resource: Bitmap,
-                                model: Any,
-                                target: Target<Bitmap>,
-                                dataSource: DataSource,
-                                isFirstResource: Boolean
-                            ) = false
-                        })
-                        .submit(thumbnailSize, thumbnailSize)
-                        .get()
-                } catch (e: GlideException) {
+            } catch (e: Exception) {
+                runOnUiThread {
                     showErrorToast(e)
                     finish()
-                    return@ensureBackgroundThread
-                }
-
-                runOnUiThread {
-                    val filterThumbnailsManager = FilterThumbnailsManager()
-                    filterThumbnailsManager.clearThumbs()
-
-                    val noFilter = Filter(getString(org.fossify.commons.R.string.none))
-                    filterThumbnailsManager.addThumb(FilterItem(bitmap, noFilter))
-
-                    FilterPack.getFilterPack(this).forEach {
-                        val filterItem = FilterItem(bitmap, it)
-                        filterThumbnailsManager.addThumb(filterItem)
-                    }
-
-                    val filterItems = filterThumbnailsManager.processThumbs()
-                    val adapter = FiltersAdapter(applicationContext, filterItems) {
-                        val layoutManager = binding.bottomEditorFilterActions.bottomActionsFilterList.layoutManager as LinearLayoutManager
-                        applyFilter(filterItems[it])
-
-                        if (it == layoutManager.findLastCompletelyVisibleItemPosition() || it == layoutManager.findLastVisibleItemPosition()) {
-                            binding.bottomEditorFilterActions.bottomActionsFilterList.smoothScrollBy(thumbnailSize, 0)
-                        } else if (it == layoutManager.findFirstCompletelyVisibleItemPosition() || it == layoutManager.findFirstVisibleItemPosition()) {
-                            binding.bottomEditorFilterActions.bottomActionsFilterList.smoothScrollBy(-thumbnailSize, 0)
-                        }
-                    }
-
-                    binding.bottomEditorFilterActions.bottomActionsFilterList.adapter = adapter
-                    adapter.notifyDataSetChanged()
                 }
             }
         }
-
-        if (currPrimaryAction != PRIMARY_ACTION_CROP_ROTATE) {
-            binding.bottomAspectRatios.root.beGone()
-            currCropRotateAction = CROP_ROTATE_NONE
-        }
-        updateCropRotateActionButtons()
     }
 
-    private fun applyFilter(filterItem: FilterItem) {
-        val newBitmap = Bitmap.createBitmap(filterInitialBitmap!!)
-        binding.defaultImageView.setImageBitmap(filterItem.filter.processFilter(newBitmap))
-    }
+    private fun setupTopBar() {
+        binding.btnClose.setOnClickListener { finish() }
 
-    private fun updateAspectRatio(aspectRatio: Int) {
-        currAspectRatio = aspectRatio
-        config.lastEditorCropAspectRatio = aspectRatio
-        updateAspectRatioButtons()
+        updateUndoRedoState(canUndo = false, canRedo = false)
 
-        binding.cropImageView.apply {
-            if (aspectRatio == ASPECT_RATIO_FREE) {
-                setFixedAspectRatio(false)
+        binding.btnUndo.setOnClickListener {
+            if (!isCropTab) {
+                binding.markupCanvas.undo()
             } else {
-                val newAspectRatio = when (aspectRatio) {
-                    ASPECT_RATIO_ONE_ONE -> Pair(1f, 1f)
-                    ASPECT_RATIO_FOUR_THREE -> Pair(4f, 3f)
-                    ASPECT_RATIO_SIXTEEN_NINE -> Pair(16f, 9f)
-                    else -> Pair(lastOtherAspectRatio!!.first, lastOtherAspectRatio!!.second)
-                }
+                binding.cropCanvas.resetCrop()
+                binding.cropRuler.resetAngle()
+                binding.tvCropDegree.text = "0°"
+            }
+        }
 
-                setAspectRatio(newAspectRatio.first.toInt(), newAspectRatio.second.toInt())
+        binding.btnRedo.setOnClickListener {
+            if (!isCropTab) {
+                binding.markupCanvas.redo()
+            }
+        }
+
+        binding.markupCanvas.onHistoryChanged = { canUndo, canRedo ->
+            updateUndoRedoState(canUndo, canRedo)
+        }
+
+        binding.btnSave.setOnClickListener {
+            showSaveOptionsPanel()
+        }
+    }
+
+    private fun updateUndoRedoState(canUndo: Boolean, canRedo: Boolean) {
+        binding.btnUndo.alpha = if (canUndo) 1.0f else 0.35f
+        binding.btnUndo.isEnabled = canUndo
+        binding.btnRedo.alpha = if (canRedo) 1.0f else 0.35f
+        binding.btnRedo.isEnabled = canRedo
+    }
+
+    private fun setupBottomMainTabs() {
+        binding.tabCrop.setOnClickListener {
+            if (!isCropTab) switchTab(cropSelected = true)
+        }
+
+        binding.tabMarkup.setOnClickListener {
+            if (isCropTab) switchTab(cropSelected = false)
+        }
+    }
+
+    private fun switchTab(cropSelected: Boolean) {
+        isCropTab = cropSelected
+
+        if (cropSelected) {
+            // Highlight Crop tab
+            binding.tabCrop.setBackgroundResource(R.drawable.miui_tab_selected_bg)
+            binding.tabCrop.setTextColor(Color.BLACK)
+            binding.tabMarkup.background = null
+            binding.tabMarkup.setTextColor(Color.parseColor("#B0B0B8"))
+
+            binding.cropControls.beVisible()
+            binding.markupControls.beGone()
+
+            binding.cropCanvas.beVisible()
+            binding.markupCanvas.beGone()
+
+            updateUndoRedoState(canUndo = true, canRedo = false)
+        } else {
+            // Synchronize cropped bitmap to markup canvas
+            val currentCropped = binding.cropCanvas.getCroppedBitmap() ?: loadedBitmap
+            if (currentCropped != null) {
+                binding.markupCanvas.baseBitmap = currentCropped
+            }
+
+            // Highlight Markup tab
+            binding.tabMarkup.setBackgroundResource(R.drawable.miui_tab_selected_bg)
+            binding.tabMarkup.setTextColor(Color.BLACK)
+            binding.tabCrop.background = null
+            binding.tabCrop.setTextColor(Color.parseColor("#B0B0B8"))
+
+            binding.markupControls.beVisible()
+            binding.cropControls.beGone()
+
+            binding.markupCanvas.beVisible()
+            binding.cropCanvas.beGone()
+
+            updateUndoRedoState(binding.markupCanvas.canUndo(), binding.markupCanvas.canRedo())
+        }
+    }
+
+    private fun setupCropControls() {
+        binding.btnCropMirror.setOnClickListener {
+            binding.cropCanvas.flipHorizontal()
+        }
+
+        binding.btnCropAuto.setOnClickListener {
+            binding.cropCanvas.resetCrop()
+            binding.cropRuler.resetAngle()
+            binding.tvCropDegree.text = "0°"
+            toast("Auto adjusted")
+        }
+
+        binding.btnCropRotate90.setOnClickListener {
+            binding.cropCanvas.rotate90()
+        }
+
+        binding.cropRuler.onAngleChanged = { angle ->
+            binding.tvCropDegree.text = "${angle.roundToInt()}°"
+            binding.cropCanvas.fineAngle = angle
+        }
+
+        // Aspect ratio card toggle
+        binding.cardCropAspect.setOnClickListener {
+            if (binding.aspectChipsScroll.isVisible()) {
+                binding.aspectChipsScroll.beGone()
+                setCardNormal(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
+            } else {
+                binding.aspectChipsScroll.beVisible()
+                setCardSelected(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
+            }
+        }
+
+        binding.cardCropRotate.setOnClickListener {
+            setCardSelected(binding.cardCropRotate, binding.textCropRotate, binding.iconCropRotate)
+            setCardNormal(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
+            binding.aspectChipsScroll.beGone()
+        }
+
+        binding.cardCropFlipH.setOnClickListener {
+            binding.cropCanvas.flipHorizontal()
+        }
+
+        binding.cardCropFlipV.setOnClickListener {
+            binding.cropCanvas.flipVertical()
+        }
+
+        // Aspect chips
+        val chips = listOf(
+            Triple(binding.chipFree, 0f, "Free"),
+            Triple(binding.chip11, 1f, "1:1"),
+            Triple(binding.chip169, 16f / 9f, "16:9"),
+            Triple(binding.chip916, 9f / 16f, "9:16"),
+            Triple(binding.chip43, 4f / 3f, "4:3"),
+            Triple(binding.chip34, 3f / 4f, "3:4")
+        )
+
+        chips.forEach { (chip, ratio, _) ->
+            chip.setOnClickListener {
+                binding.cropCanvas.targetAspectRatio = ratio
+                chips.forEach { (c, _, _) ->
+                    if (c == chip) {
+                        c.setBackgroundResource(R.drawable.miui_card_bg_selected)
+                        c.setTextColor(Color.BLACK)
+                    } else {
+                        c.setBackgroundResource(R.drawable.miui_card_bg_normal)
+                        c.setTextColor(Color.WHITE)
+                    }
+                }
             }
         }
     }
 
-    private fun updateAspectRatioButtons() {
-        arrayOf(
-            binding.bottomAspectRatios.bottomAspectRatioFree,
-            binding.bottomAspectRatios.bottomAspectRatioOneOne,
-            binding.bottomAspectRatios.bottomAspectRatioFourThree,
-            binding.bottomAspectRatios.bottomAspectRatioSixteenNine,
-            binding.bottomAspectRatios.bottomAspectRatioOther,
-        ).forEach {
-            it.setTextColor(Color.WHITE)
+    private fun setupMarkupControls() {
+        // Color palette
+        val colors = listOf(
+            Pair(binding.colorYellow, 0xFFFFCE16.toInt()),
+            Pair(binding.colorWhite, 0xFFFFFFFF.toInt()),
+            Pair(binding.colorRed, 0xFFFF4444.toInt()),
+            Pair(binding.colorBlue, 0xFF33B5E5.toInt()),
+            Pair(binding.colorGreen, 0xFF99CC00.toInt()),
+            Pair(binding.colorBlack, 0xFF000000.toInt())
+        )
+
+        colors.forEach { (view, col) ->
+            view.setOnClickListener {
+                binding.markupCanvas.currentColor = col
+                colors.forEach { (v, _) -> v.scaleX = if (v == view) 1.25f else 1.0f; v.scaleY = v.scaleX }
+            }
+        }
+        binding.colorYellow.scaleX = 1.25f
+        binding.colorYellow.scaleY = 1.25f
+
+        // Markup mode cards
+        val markupCards = listOf(
+            binding.cardMarkupDoodle,
+            binding.cardMarkupMosaic,
+            binding.cardMarkupEraser,
+            binding.cardMarkupShape,
+            binding.cardMarkupText
+        )
+
+        fun selectMarkupCard(selectedView: android.view.View) {
+            markupCards.forEach { card ->
+                val isSel = (card == selectedView)
+                card.setBackgroundResource(if (isSel) R.drawable.miui_card_bg_selected else R.drawable.miui_card_bg_normal)
+                val tv = (card as? android.view.ViewGroup)?.getChildAt(1) as? TextView
+                val iv = (card as? android.view.ViewGroup)?.getChildAt(0) as? android.widget.ImageView
+                tv?.setTextColor(if (isSel) Color.BLACK else Color.WHITE)
+                if (isSel) iv?.setColorFilter(Color.BLACK) else iv?.clearColorFilter()
+            }
         }
 
-        val currentAspectRatioButton = when (currAspectRatio) {
-            ASPECT_RATIO_FREE -> binding.bottomAspectRatios.bottomAspectRatioFree
-            ASPECT_RATIO_ONE_ONE -> binding.bottomAspectRatios.bottomAspectRatioOneOne
-            ASPECT_RATIO_FOUR_THREE -> binding.bottomAspectRatios.bottomAspectRatioFourThree
-            ASPECT_RATIO_SIXTEEN_NINE -> binding.bottomAspectRatios.bottomAspectRatioSixteenNine
-            else -> binding.bottomAspectRatios.bottomAspectRatioOther
+        binding.cardMarkupDoodle.setOnClickListener {
+            binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.DOODLE
+            selectMarkupCard(it)
         }
 
-        currentAspectRatioButton.setTextColor(getProperPrimaryColor())
+        binding.cardMarkupMosaic.setOnClickListener {
+            binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.MOSAIC
+            selectMarkupCard(it)
+        }
+
+        binding.cardMarkupEraser.setOnClickListener {
+            binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.ERASER
+            selectMarkupCard(it)
+        }
+
+        binding.cardMarkupShape.setOnClickListener {
+            val (mode, label) = shapeModes[currentShapeIndex]
+            binding.markupCanvas.currentMode = mode
+            binding.textMarkupShape.text = label
+            currentShapeIndex = (currentShapeIndex + 1) % shapeModes.size
+            selectMarkupCard(it)
+        }
+
+        binding.cardMarkupText.setOnClickListener {
+            showTextInputDialog()
+            selectMarkupCard(it)
+        }
     }
 
-    private fun updateCropRotateActionButtons() {
-        arrayOf(binding.bottomEditorCropRotateActions.bottomAspectRatio).forEach {
-            it.setBackgroundResource(R.drawable.editor_btn_rounded_bg)
-            it.applyColorFilter(Color.parseColor("#E2E8F0"))
+    private fun showTextInputDialog() {
+        val input = EditText(this).apply {
+            hint = "Enter text"
+            setText(binding.markupCanvas.currentText)
+            setSelection(text.length)
         }
 
-        val primaryActionView = when (currCropRotateAction) {
-            CROP_ROTATE_ASPECT_RATIO -> binding.bottomEditorCropRotateActions.bottomAspectRatio
-            else -> null
-        }
-
-        primaryActionView?.apply {
-            setBackgroundResource(R.drawable.editor_btn_active_bg)
-            applyColorFilter(getProperPrimaryColor())
-        }
+        AlertDialog.Builder(this)
+            .setTitle("Add Text")
+            .setView(input)
+            .setPositiveButton("OK") { _, _ ->
+                val txt = input.text.toString().trim()
+                if (txt.isNotEmpty()) {
+                    binding.markupCanvas.currentText = txt
+                    binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.TEXT
+                    toast("Tap anywhere on the photo to place text")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
-    private fun updateDrawColor(color: Int) {
-        drawColor = color
-        binding.bottomEditorDrawActions.bottomDrawColor
-            .setFillWithStroke(color, getProperBackgroundColor())
-        config.lastEditorDrawColor = color
-        binding.editorDrawCanvas.updateColor(color)
+    private fun setCardSelected(card: android.view.View, text: TextView, icon: android.widget.ImageView) {
+        card.setBackgroundResource(R.drawable.miui_card_bg_selected)
+        text.setTextColor(Color.BLACK)
+        icon.setColorFilter(Color.BLACK)
     }
 
-    private fun resizeImage() {
-        val point = getAreaSize()
-        if (point == null) {
-            toast(org.fossify.commons.R.string.unknown_error_occurred)
-            return
-        }
-
-        ResizeDialog(this, point) {
-            resizeWidth = it.x
-            resizeHeight = it.y
-            cropImage()
-        }
+    private fun setCardNormal(card: android.view.View, text: TextView, icon: android.widget.ImageView) {
+        card.setBackgroundResource(R.drawable.miui_card_bg_normal)
+        text.setTextColor(Color.WHITE)
+        icon.clearColorFilter()
     }
 
-    private fun shouldCropSquare(): Boolean {
-        val extras = intent.extras
-        return if (extras != null && extras.containsKey(ASPECT_X) && extras.containsKey(ASPECT_Y)) {
-            extras.getInt(ASPECT_X) == extras.getInt(ASPECT_Y)
-        } else {
-            false
-        }
-    }
+    private fun showSaveOptionsPanel() {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.dialog_xiaomi_save_options, null)
+        dialog.setContentView(view)
 
-    private fun getAreaSize(): Point? {
-        val rect = binding.cropImageView.cropRect ?: return null
-        val rotation = binding.cropImageView.rotatedDegrees
-        return if (rotation == 0 || rotation == 180) {
-            Point(rect.width(), rect.height())
-        } else {
-            Point(rect.height(), rect.width())
+        dialog.window?.findViewById<android.view.View>(com.google.android.material.R.id.design_bottom_sheet)?.background = null
+
+        view.findViewById<android.view.View>(R.id.option_overwrite).setOnClickListener {
+            dialog.dismiss()
+            saveImage(overwrite = true)
         }
+
+        view.findViewById<android.view.View>(R.id.option_save_as_new).setOnClickListener {
+            dialog.dismiss()
+            saveImage(overwrite = false)
+        }
+
+        view.findViewById<android.view.View>(R.id.btn_cancel_save).setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun resolveSaveAsPath(callback: (String) -> Unit) {
-        runOnUiThread {
-            resolveUriScheme(
-                uri = saveUri,
-                onPath = {
-                    SaveAsDialog(this, it, true, callback = callback)
-                },
-                onContentUri = {
-                    val (path, append) = proposeNewFilePath(it)
-                    SaveAsDialog(this, path, append, callback = callback)
-                }
-            )
-        }
+        val targetUri = saveUri ?: uri ?: return
+        resolveUriScheme(
+            uri = targetUri,
+            onPath = { path ->
+                SaveAsDialog(this, path, true, callback = callback)
+            },
+            onContentUri = { contentUri ->
+                val (path, append) = proposeNewFilePath(contentUri)
+                SaveAsDialog(this, path, append, callback = callback)
+            }
+        )
     }
 
-    private fun saveBitmap(overwrite: Boolean, bitmap: Bitmap, showSavingToast: Boolean = true) {
-        if (overwrite) {
-            resolveUriScheme(
-                uri = saveUri,
-                onPath = { path ->
-                    ensureWritablePath(targetPath = path, confirmOverwrite = false) {
-                        saveBitmapToPath(bitmap, it, showSavingToast)
+    private fun saveImage(overwrite: Boolean) {
+        toast(org.fossify.commons.R.string.saving)
+
+        ensureBackgroundThread {
+            try {
+                // 1. Get cropped bitmap
+                val cropped = binding.cropCanvas.getCroppedBitmap() ?: loadedBitmap ?: return@ensureBackgroundThread
+
+                // 2. Apply markup layers if any
+                val finalBitmap = binding.markupCanvas.applyMarkup(cropped)
+
+                // 3. Save
+                val targetUri = saveUri ?: uri ?: return@ensureBackgroundThread
+
+                if (overwrite) {
+                    resolveUriScheme(
+                        uri = targetUri,
+                        onPath = { path ->
+                            ensureWritablePath(targetPath = path, confirmOverwrite = false) { safePath ->
+                                saveBitmapToPath(finalBitmap, safePath)
+                            }
+                        },
+                        onContentUri = { contentUri ->
+                            saveBitmapToContentUri(finalBitmap, contentUri)
+                        }
+                    )
+                } else {
+                    runOnUiThread {
+                        resolveSaveAsPath { safePath ->
+                            saveBitmapToPath(finalBitmap, safePath)
+                        }
                     }
-                },
-                onContentUri = { contentUri ->
-                    saveBitmapToContentUri(bitmap, contentUri, showSavingToast, isCropCommit = false)
                 }
-            )
-        } else {
-            resolveSaveAsPath { path ->
-                saveBitmapToPath(bitmap, path, showSavingToast)
+            } catch (e: Exception) {
+                runOnUiThread { showErrorToast(e) }
             }
         }
     }
 
-    private fun finishCropResultForContent(uri: Uri) {
-        val result = Intent().apply {
-            data = uri
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        setResult(RESULT_OK, result)
-        finish()
-    }
-
-    private fun freeMemory() {
-        // clean up everything to free as much memory as possible
-        binding.defaultImageView.setImageResource(0)
-        binding.cropImageView.setImageBitmap(null)
-        binding.bottomEditorFilterActions.bottomActionsFilterList.adapter = null
-        binding.bottomEditorFilterActions.bottomActionsFilterList.beGone()
-    }
-
-    private fun saveBitmapToPath(bitmap: Bitmap, path: String, showSavingToast: Boolean) {
+    private fun saveBitmapToPath(bitmap: Bitmap, path: String) {
         try {
             ensureBackgroundThread {
                 val file = File(path)
                 val fileDirItem = FileDirItem(path, path.getFilenameFromPath())
                 try {
                     val out = FileOutputStream(file)
-                    saveBitmapToFile(file, bitmap, out, showSavingToast)
-                } catch (e: Exception) {
-                    getFileOutputStream(fileDirItem, true) {
-                        if (it != null) {
-                            saveBitmapToFile(file, bitmap, it, showSavingToast)
+                    saveBitmapToFile(file, bitmap, out)
+                } catch (ignored: Exception) {
+                    getFileOutputStream(fileDirItem, true) { outStream ->
+                        if (outStream != null) {
+                            saveBitmapToFile(file, bitmap, outStream)
                         } else {
                             toast(R.string.image_editing_failed)
                         }
@@ -934,86 +496,66 @@ class EditActivity : BaseCropActivity() {
             }
         } catch (e: Exception) {
             showErrorToast(e)
-        } catch (e: OutOfMemoryError) {
-            toast(org.fossify.commons.R.string.out_of_memory_error)
         }
     }
 
-    private fun saveBitmapToFile(file: File, bitmap: Bitmap, out: OutputStream, showSavingToast: Boolean) {
-        if (showSavingToast) {
-            toast(org.fossify.commons.R.string.saving)
-        }
-
+    private fun saveBitmapToFile(file: File, bitmap: Bitmap, out: OutputStream) {
         out.use {
-            if (resizeWidth > 0 && resizeHeight > 0) {
-                val resized = bitmap.scale(resizeWidth, resizeHeight, false)
-                resized.compress(file.absolutePath.getCompressionFormat(), 90, out)
-            } else {
-                bitmap.compress(file.absolutePath.getCompressionFormat(), 90, out)
-            }
+            bitmap.compress(file.absolutePath.getCompressionFormat(), 95, out)
         }
 
-        writeExif(oldExif, file.toUri())
-        setResult(RESULT_OK, intent)
-        scanFinalPath(file.absolutePath)
+        try {
+            writeExif(oldExif, file.toUri())
+        } catch (ignored: Exception) {}
+
+        runOnUiThread {
+            setResult(RESULT_OK, intent)
+            scanFinalPath(file.absolutePath)
+        }
     }
 
-    private fun saveBitmapToContentUri(
-        bitmap: Bitmap,
-        uri: Uri,
-        showSavingToast: Boolean,
-        isCropCommit: Boolean
-    ) {
-        if (showSavingToast) {
-            toast(org.fossify.commons.R.string.saving)
-        }
-
+    private fun saveBitmapToContentUri(bitmap: Bitmap, contentUri: Uri) {
         ensureBackgroundThread {
             var out: OutputStream? = null
             try {
-                out = contentResolver.openOutputStream(uri, "wt")
-                    ?: contentResolver.openOutputStream(uri)
+                out = contentResolver.openOutputStream(contentUri, "wt")
+                    ?: contentResolver.openOutputStream(contentUri)
                 if (out == null) {
-                    val (path, append) = proposeNewFilePath(uri)
+                    val (path, append) = proposeNewFilePath(contentUri)
                     runOnUiThread {
-                        SaveAsDialog(this, path, append) { path ->
-                            saveBitmapToPath(bitmap, path, showSavingToast)
+                        SaveAsDialog(this, path, append) { safePath ->
+                            saveBitmapToPath(bitmap, safePath)
                         }
                     }
                     return@ensureBackgroundThread
                 }
 
-                val quality = if (isCropCommit) 100 else 90
-                bitmap.compress(getCompressionFormatFromUri(uri), quality, out)
+                bitmap.compress(getCompressionFormatFromUri(contentUri), 95, out)
                 out.flush()
-                writeExif(oldExif, uri)
+
+                try {
+                    writeExif(oldExif, contentUri)
+                } catch (ignored: Exception) {}
 
                 runOnUiThread {
-                    if (isCropCommit) {
-                        finishCropResultForContent(uri)
-                    } else {
-                        setResult(RESULT_OK, intent)
-                        toast(org.fossify.commons.R.string.file_saved)
-                        finish()
-                    }
+                    setResult(RESULT_OK, intent)
+                    toast(org.fossify.commons.R.string.file_saved)
+                    finish()
                 }
             } catch (e: Exception) {
                 showErrorToast(e)
             } finally {
-                try { out?.close() } catch (_: Exception) {}
+                try { out?.close() } catch (ignored: Exception) {}
             }
         }
-    }
-
-    private fun editWith() {
-        openEditor(uri.toString(), true)
-        isEditingWithThirdParty = true
     }
 
     private fun scanFinalPath(path: String) {
         val paths = arrayListOf(path)
         rescanPaths(paths) {
-            fixDateTaken(paths, false)
+            try {
+                fixDateTaken(paths, false)
+            } catch (ignored: Exception) {}
             setResult(RESULT_OK, intent)
             toast(org.fossify.commons.R.string.file_saved)
             finish()

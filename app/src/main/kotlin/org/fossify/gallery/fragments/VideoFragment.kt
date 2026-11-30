@@ -3,6 +3,7 @@
 package org.fossify.gallery.fragments
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Point
@@ -388,6 +389,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (mStoredRememberLastVideoPosition && mIsFragmentVisible && mWasVideoStarted) {
             saveVideoProgress()
         }
+        if (activity?.isChangingConfigurations == false) {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     override fun onDestroy() {
@@ -565,6 +569,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 mVideoSize.x = videoSize.width
                 mVideoSize.y = (videoSize.height / videoSize.pixelWidthHeightRatio).toInt()
                 setVideoSize()
+                if (videoSize.width > videoSize.height && videoSize.height > 0) {
+                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
             }
 
             override fun onPlayerErrorChanged(error: PlaybackException?) {

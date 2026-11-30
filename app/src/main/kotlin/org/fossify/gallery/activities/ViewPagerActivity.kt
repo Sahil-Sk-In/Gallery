@@ -109,6 +109,7 @@ import org.fossify.gallery.extensions.handleMediaManagementPrompt
 import org.fossify.gallery.extensions.hideSystemUI
 import org.fossify.gallery.extensions.isDownloadsFolder
 import org.fossify.gallery.extensions.launchResizeImageDialog
+import org.fossify.gallery.extensions.launchGoogleLens
 import org.fossify.gallery.extensions.launchSettings
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.movePathsInRecycleBin
@@ -293,6 +294,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
                 findItem(R.id.menu_properties).isVisible = visibleBottomActions and BOTTOM_ACTION_PROPERTIES == 0
                 findItem(R.id.menu_delete).isVisible = visibleBottomActions and BOTTOM_ACTION_DELETE == 0
                 findItem(R.id.menu_share).isVisible = visibleBottomActions and BOTTOM_ACTION_SHARE == 0
+                findItem(R.id.menu_google_lens)?.isVisible = currentMedium.isImage()
                 findItem(R.id.menu_edit).isVisible = visibleBottomActions and BOTTOM_ACTION_EDIT == 0 && !currentMedium.isSVG()
                 findItem(R.id.menu_rename).isVisible = visibleBottomActions and BOTTOM_ACTION_RENAME == 0 && !currentMedium.getIsInRecycleBin()
                 findItem(R.id.menu_rotate).isVisible = currentMedium.isImage() && visibleBottomActions and BOTTOM_ACTION_ROTATE == 0
@@ -347,6 +349,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             }
 
             when (menuItem.itemId) {
+                R.id.menu_google_lens -> launchGoogleLensForCurrent()
                 R.id.menu_set_as -> setAs(getCurrentPath())
                 R.id.menu_slideshow -> initSlideshow()
                 R.id.menu_copy_to -> checkMediaManagementAndCopy(true)
@@ -957,6 +960,12 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             openEditor(getCurrentPath())
         }
 
+        binding.bottomActions.bottomLens.beVisibleIf(currentMedium?.isImage() == true)
+        binding.bottomActions.bottomLens.setOnLongClickListener { toast("Google Lens"); true }
+        binding.bottomActions.bottomLens.setOnClickListener {
+            launchGoogleLensForCurrent()
+        }
+
         binding.bottomActions.bottomShare.beVisibleIf(visibleBottomActions and BOTTOM_ACTION_SHARE != 0)
         binding.bottomActions.bottomShare.setOnLongClickListener { toast(org.fossify.commons.R.string.share); true }
         binding.bottomActions.bottomShare.setOnClickListener {
@@ -1539,5 +1548,25 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
 
     private fun isExternalIntent(): Boolean {
         return !intent.getBooleanExtra(IS_FROM_GALLERY, false)
+    }
+
+    private fun launchGoogleLensForCurrent() {
+        val currentMedium = getCurrentMedium() ?: return
+        if (currentMedium.isVideo()) {
+            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            return
+        }
+        val path = currentMedium.path
+        ensureBackgroundThread {
+            val publicUri = getFinalUriFromPath(path, BuildConfig.APPLICATION_ID)
+            if (publicUri == null) {
+                toast(org.fossify.commons.R.string.unknown_error_occurred)
+                return@ensureBackgroundThread
+            }
+
+            runOnUiThread {
+                launchGoogleLens(publicUri)
+            }
+        }
     }
 }

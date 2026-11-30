@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.RelativeLayout
 import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
 import org.fossify.commons.dialogs.CreateNewFolderDialog
 import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
@@ -174,6 +175,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private var mWasMediaManagementPromptShown = false
     private var mLatestMediaId = 0L
     private var mLatestMediaDateId = 0L
+    private var mIsShowingSystemFiles = false
 
     // used at "Group direct subfolders" for navigation
     private var mCurrentPathPrefix = ""
@@ -231,8 +233,16 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         refreshMenuItems()
 
         setupEdgeToEdge(
-            padBottomImeAndSystem = listOf(binding.directoriesGrid)
+            padBottomImeAndSystem = listOf(
+                binding.directoriesGrid,
+                binding.homeCategoriesHolder.homeCategoriesScroll
+            )
         )
+
+        binding.directoriesGrid.apply {
+            setHasFixedSize(true)
+            setItemViewCacheSize(20)
+        }
 
         binding.directoriesRefreshLayout.setOnRefreshListener { getDirectories() }
         storeStateVariables()
@@ -267,6 +277,15 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
         binding.directoriesSwitchSearching.setOnClickListener {
             launchSearchActivity()
+        }
+
+        if (mIsThirdPartyIntent) {
+            mIsShowingSystemFiles = true
+            binding.homeCategoriesHolder.root.beGone()
+            binding.directoriesRefreshLayout.beVisible()
+        } else {
+            setupHomeCategories()
+            showHomeCategories()
         }
 
         // just request the permission, tryLoadGallery will then trigger in onResume
@@ -349,6 +368,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         } else {
             binding.mainMenu.updateHintText(getString(org.fossify.commons.R.string.search_folders))
         }
+
+        if (!mIsThirdPartyIntent && !mIsShowingSystemFiles) {
+            updateHomeCategoryStats()
+            binding.mainMenu.requireToolbar().title = getString(R.string.app_name)
+            binding.mainMenu.toggleForceArrowBackIcon(false)
+        }
     }
 
     override fun onPause() {
@@ -396,6 +421,16 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         return if (binding.mainMenu.isSearchOpen) {
             binding.mainMenu.closeSearch()
             true
+        } else if (mIsShowingSystemFiles && !mIsThirdPartyIntent) {
+            if (config.groupDirectSubfolders && mCurrentPathPrefix.isNotEmpty()) {
+                mOpenedSubfolders.removeAt(mOpenedSubfolders.lastIndex)
+                mCurrentPathPrefix = mOpenedSubfolders.last()
+                setupAdapter(mDirs)
+                true
+            } else {
+                showHomeCategories()
+                true
+            }
         } else if (config.groupDirectSubfolders) {
             if (mCurrentPathPrefix.isEmpty()) {
                 appLockManager.lock()
@@ -487,6 +522,9 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         }
 
         binding.mainMenu.onSearchTextChangedListener = { text ->
+            if (text.isNotEmpty() && !mIsShowingSystemFiles) {
+                showSystemFiles()
+            }
             setupAdapter(mDirsIgnoringSearch, text)
             binding.directoriesRefreshLayout.isEnabled =
                 text.isEmpty() && config.enablePullToRefresh
@@ -543,23 +581,27 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     private fun removeTempFolder() {
         if (config.tempFolderPath.isNotEmpty()) {
-            val newFolder = File(config.tempFolderPath)
-            if (getDoesFilePathExist(newFolder.absolutePath) && newFolder.isDirectory) {
-                if (
-                    newFolder.getProperSize(true) == 0L
-                    && newFolder.getFileCount(true) == 0
-                    && newFolder.list()?.isEmpty() == true
-                ) {
-                    toast(
-                        String.format(
-                            getString(org.fossify.commons.R.string.deleting_folder),
-                            config.tempFolderPath
-                        ), Toast.LENGTH_LONG
-                    )
-                    tryDeleteFileDirItem(newFolder.toFileDirItem(applicationContext), true, true)
+            ensureBackgroundThread {
+                val newFolder = File(config.tempFolderPath)
+                if (getDoesFilePathExist(newFolder.absolutePath) && newFolder.isDirectory) {
+                    if (
+                        newFolder.getProperSize(true) == 0L
+                        && newFolder.getFileCount(true) == 0
+                        && newFolder.list()?.isEmpty() == true
+                    ) {
+                        runOnUiThread {
+                            toast(
+                                String.format(
+                                    getString(org.fossify.commons.R.string.deleting_folder),
+                                    config.tempFolderPath
+                                ), Toast.LENGTH_LONG
+                            )
+                        }
+                        tryDeleteFileDirItem(newFolder.toFileDirItem(applicationContext), true, true)
+                    }
                 }
+                config.tempFolderPath = ""
             }
-            config.tempFolderPath = ""
         }
     }
 
@@ -581,17 +623,19 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
 
     private fun checkDefaultSpamFolders() {
         if (!config.spamFoldersChecked) {
-            val spamFolders = arrayListOf(
-                "/storage/emulated/0/Android/data/com.facebook.orca/files/stickers"
-            )
+            ensureBackgroundThread {
+                val spamFolders = arrayListOf(
+                    "/storage/emulated/0/Android/data/com.facebook.orca/files/stickers"
+                )
 
-            val OTGPath = config.OTGPath
-            spamFolders.forEach {
-                if (getDoesFilePathExist(it, OTGPath)) {
-                    config.addExcludedFolder(it)
+                val OTGPath = config.OTGPath
+                spamFolders.forEach {
+                    if (getDoesFilePathExist(it, OTGPath)) {
+                        config.addExcludedFolder(it)
+                    }
                 }
+                config.spamFoldersChecked = true
             }
-            config.spamFoldersChecked = true
         }
     }
 
@@ -1118,6 +1162,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         runOnUiThread {
             checkPlaceholderVisibility(dirs)
             setupAdapter(dirs.clone() as ArrayList<Directory>)
+            updateHomeCategoryStats()
         }
 
         // cached folders have been loaded, recheck folders one by one starting with the first displayed
@@ -1380,6 +1425,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         runOnUiThread {
             binding.directoriesRefreshLayout.isRefreshing = false
             checkPlaceholderVisibility(dirs)
+            updateHomeCategoryStats()
         }
 
         checkInvalidDirectories(dirs)
@@ -1420,20 +1466,30 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
             return
         }
 
-        val defaultDir = File(config.defaultFolder)
+        ensureBackgroundThread {
+            val defaultDir = File(config.defaultFolder)
 
-        if ((!defaultDir.exists() || !defaultDir.isDirectory) && (config.defaultFolder != RECYCLE_BIN && config.defaultFolder != FAVORITES)) {
-            config.defaultFolder = ""
-            return
-        }
+            if ((!defaultDir.exists() || !defaultDir.isDirectory) && (config.defaultFolder != RECYCLE_BIN && config.defaultFolder != FAVORITES)) {
+                config.defaultFolder = ""
+                return@ensureBackgroundThread
+            }
 
-        Intent(this, MediaActivity::class.java).apply {
-            putExtra(DIRECTORY, config.defaultFolder)
-            handleMediaIntent(this)
+            runOnUiThread {
+                Intent(this, MediaActivity::class.java).apply {
+                    putExtra(DIRECTORY, config.defaultFolder)
+                    handleMediaIntent(this)
+                }
+            }
         }
     }
 
     private fun checkPlaceholderVisibility(dirs: ArrayList<Directory>) {
+        if (!mIsShowingSystemFiles && !mIsThirdPartyIntent) {
+            binding.directoriesEmptyPlaceholder.beGone()
+            binding.directoriesEmptyPlaceholder2.beGone()
+            return
+        }
+
         binding.directoriesEmptyPlaceholder.beVisibleIf(dirs.isEmpty() && mLoadedInitialPhotos)
         binding.directoriesEmptyPlaceholder2.beVisibleIf(dirs.isEmpty() && mLoadedInitialPhotos)
 
@@ -1515,7 +1571,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                     binding.directoriesGrid.adapter = this
                     setupScrollDirection()
 
-                    if (config.viewTypeFolders == VIEW_TYPE_LIST && areSystemAnimationsEnabled) {
+                    if (areSystemAnimationsEnabled) {
                         binding.directoriesGrid.scheduleLayoutAnimation()
                     }
                 }
@@ -1746,6 +1802,151 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
     private fun checkWhatsNewDialog() {
         arrayListOf<Release>().apply {
             checkWhatsNew(this, BuildConfig.VERSION_CODE)
+        }
+    }
+
+    private fun setupHomeCategories() {
+        binding.homeCategoriesHolder.cardAllPhotos.setOnClickListener {
+            Intent(this, MediaActivity::class.java).apply {
+                putExtra(DIRECTORY, "")
+                putExtra(GET_IMAGE_INTENT, true)
+                putExtra(SHOW_ALL, true)
+                startActivity(this)
+            }
+        }
+
+        binding.homeCategoriesHolder.cardAllVideos.setOnClickListener {
+            Intent(this, MediaActivity::class.java).apply {
+                putExtra(DIRECTORY, "")
+                putExtra(GET_VIDEO_INTENT, true)
+                putExtra(SHOW_ALL, true)
+                startActivity(this)
+            }
+        }
+
+        binding.homeCategoriesHolder.cardSystemFiles.setOnClickListener {
+            showSystemFiles()
+        }
+
+        binding.homeCategoriesHolder.cardSystemBin.setOnClickListener {
+            openRecycleBin()
+        }
+    }
+
+    private fun showSystemFiles() {
+        mIsShowingSystemFiles = true
+        binding.homeCategoriesHolder.root.beGone()
+        binding.directoriesRefreshLayout.beVisible()
+        binding.mainMenu.requireToolbar().title = "System Files"
+        binding.mainMenu.toggleForceArrowBackIcon(true)
+        binding.mainMenu.onNavigateBackClickListener = {
+            onBackPressedCompat()
+        }
+        if (mDirs.isEmpty() && !mIsGettingDirs) {
+            getDirectories()
+        } else {
+            checkPlaceholderVisibility(mDirs)
+        }
+    }
+
+    private fun showHomeCategories() {
+        mIsShowingSystemFiles = false
+        binding.homeCategoriesHolder.root.beVisible()
+        binding.directoriesRefreshLayout.beGone()
+        binding.directoriesEmptyPlaceholder.beGone()
+        binding.directoriesEmptyPlaceholder2.beGone()
+        binding.directoriesSwitchSearching.beGone()
+        binding.mainMenu.requireToolbar().title = getString(R.string.app_name)
+        binding.mainMenu.toggleForceArrowBackIcon(false)
+        updateHomeCategoryStats()
+    }
+
+    private fun updateHomeCategoryStats() {
+        ensureBackgroundThread {
+            try {
+                var photosCount = 0
+                var latestPhotoPath = ""
+                var videosCount = 0
+                var latestVideoPath = ""
+
+                val photoUri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val photoProj = arrayOf(MediaStore.Images.Media.DATA)
+                val photoSort = "${MediaStore.Images.Media.DATE_TAKEN} DESC, ${MediaStore.Images.Media._ID} DESC"
+                contentResolver.query(photoUri, photoProj, null, null, photoSort)?.use { cursor ->
+                    photosCount = cursor.count
+                    if (cursor.moveToFirst()) {
+                        latestPhotoPath = cursor.getString(0) ?: ""
+                    }
+                }
+
+                val videoUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                val videoProj = arrayOf(MediaStore.Video.Media.DATA)
+                val videoSort = "${MediaStore.Video.Media.DATE_TAKEN} DESC, ${MediaStore.Video.Media._ID} DESC"
+                contentResolver.query(videoUri, videoProj, null, null, videoSort)?.use { cursor ->
+                    videosCount = cursor.count
+                    if (cursor.moveToFirst()) {
+                        latestVideoPath = cursor.getString(0) ?: ""
+                    }
+                }
+
+                val binCount = try {
+                    mediaDB.getDeletedMediaCount().toInt()
+                } catch (ignored: Exception) {
+                    0
+                }
+
+                val nonRecycleDirs = mDirs.filter { !it.isRecycleBin() }
+                val folderCount = nonRecycleDirs.size
+
+                runOnUiThread {
+                    if (isDestroyed || isFinishing) return@runOnUiThread
+
+                    binding.homeCategoriesHolder.allPhotosCount.text = when (photosCount) {
+                        0 -> "No photos"
+                        1 -> "1 photo"
+                        else -> "$photosCount photos"
+                    }
+
+                    binding.homeCategoriesHolder.allVideosCount.text = when (videosCount) {
+                        0 -> "No videos"
+                        1 -> "1 video"
+                        else -> "$videosCount videos"
+                    }
+
+                    binding.homeCategoriesHolder.systemBinCount.text = when (binCount) {
+                        0 -> "Empty"
+                        1 -> "1 item"
+                        else -> "$binCount items"
+                    }
+
+                    binding.homeCategoriesHolder.systemFilesCount.text = when (folderCount) {
+                        0 -> "Device folders"
+                        1 -> "1 folder"
+                        else -> "$folderCount folders"
+                    }
+
+                    if (latestPhotoPath.isNotEmpty()) {
+                        try {
+                            Glide.with(this@MainActivity)
+                                .load(latestPhotoPath)
+                                .centerCrop()
+                                .into(binding.homeCategoriesHolder.allPhotosCover)
+                        } catch (ignored: Exception) {
+                        }
+                    }
+
+                    if (latestVideoPath.isNotEmpty()) {
+                        try {
+                            Glide.with(this@MainActivity)
+                                .load(latestVideoPath)
+                                .centerCrop()
+                                .into(binding.homeCategoriesHolder.allVideosCover)
+                        } catch (ignored: Exception) {
+                        }
+                    }
+                }
+            } catch (ignored: Exception) {
+            }
         }
     }
 }
