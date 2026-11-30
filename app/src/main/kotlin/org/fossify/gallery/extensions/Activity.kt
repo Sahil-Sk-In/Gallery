@@ -1074,29 +1074,22 @@ fun Activity.proposeNewFilePath(uri: Uri): Pair<String, Boolean> {
 }
 
 fun Activity.launchGoogleLens(uri: Uri) {
-    try {
-        val lensIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "image/*")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setPackage("com.google.ar.lens")
+    val packages = listOf("com.google.android.googlequicksearchbox", "com.google.ar.lens")
+    for (pkg in packages) {
+        try {
+            val lensIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                setPackage(pkg)
+            }
+            if (lensIntent.resolveActivity(packageManager) != null) {
+                startActivity(lensIntent)
+                return
+            }
+        } catch (ignored: Exception) {
         }
-        if (lensIntent.resolveActivity(packageManager) != null) {
-            startActivity(lensIntent)
-            return
-        }
-    } catch (ignored: Exception) {}
-
-    try {
-        val googleSearchIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "image/*")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            setPackage("com.google.android.googlequicksearchbox")
-        }
-        if (googleSearchIntent.resolveActivity(packageManager) != null) {
-            startActivity(googleSearchIntent)
-            return
-        }
-    } catch (ignored: Exception) {}
+    }
 
     try {
         val chooserIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1104,7 +1097,7 @@ fun Activity.launchGoogleLens(uri: Uri) {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(chooserIntent, "Open with Google Lens"))
+        startActivity(Intent.createChooser(chooserIntent, "Search with Google Lens"))
     } catch (e: Exception) {
         showErrorToast(e)
     }

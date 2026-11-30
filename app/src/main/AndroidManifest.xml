@@ -35,6 +35,8 @@
     <queries>
         <package android:name="org.fossify.gallery.debug" />
         <package android:name="org.fossify.gallery" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.ar.lens" />
     </queries>
 
     <uses-feature

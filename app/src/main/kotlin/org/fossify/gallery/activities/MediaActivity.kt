@@ -478,7 +478,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             val titleText = when {
                 mShowAll && mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
                 mShowAll && mIsGetVideoIntent && !mIsGetImageIntent -> "All Videos"
-                mShowAll -> getString(org.fossify.commons.R.string.all_folders)
+                mShowAll -> getString(R.string.all_files)
                 mPath == RECYCLE_BIN -> "System Bin"
                 else -> dirName
             }

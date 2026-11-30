@@ -1,24 +1,21 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Google Lens outer viewfinder brackets -->
+    android:viewportWidth="192"
+    android:viewportHeight="192">
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M7,3 L4,3 C3.45,3 3,3.45 3,4 L3,7 M17,3 L20,3 C20.55,3 21,3.45 21,4 L21,7 M7,21 L4,21 C3.45,21 3,20.55 3,20 L3,17 M17,21 L20,21 C20.55,21 21,20.55 21,20 L21,17" />
-    <!-- Center lens ring -->
+        android:fillColor="#34A853"
+        android:pathData="M144.07,144 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:pathData="M12,12 m-3.5,0 a3.5,3.5 0 1,1 7,0 a3.5,3.5 0 1,1 -7,0" />
-    <!-- Center lens dot -->
+        android:fillColor="#4285F4"
+        android:pathData="M96.07,104 m-24,0 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" />
     <path
-        android:fillColor="#FFFFCE16"
-        android:pathData="M12,12 m-1.2,0 a1.2,1.2 0 1,1 2.4,0 a1.2,1.2 0 1,1 -2.4,0" />
+        android:fillColor="#EA4335"
+        android:pathData="M24,135.2c0,18.11,14.69,32.8,32.8,32.8H96v-16l-40.1-0.1c-8.8,0-15.9-8.19-15.9-17.9v-18H24V135.2z" />
+    <path
+        android:fillColor="#FBBC05"
+        android:pathData="M168,72.8c0-18.11-14.69-32.8-32.8-32.8H116l20,16c8.8,0,16,8.29,16,18v30h16V72.8z" />
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M112,24l-32,0L68,40H56.8C38.69,40,24,54.69,24,72.8V92h16V74c0-9.71,7.2-18,16-18h80L112,24z" />
 </vector>
