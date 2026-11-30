@@ -39,6 +39,12 @@ abstract class ViewPagerFragment : Fragment() {
         fun isSlideShowActive(): Boolean
 
         fun isFullScreen(): Boolean
+
+        fun supportsVideoActions(): Boolean = false
+
+        fun deleteCurrentMedium() {}
+
+        fun trimCurrentVideo(path: String) {}
     }
 
     fun getMediumExtendedDetails(medium: Medium): String {

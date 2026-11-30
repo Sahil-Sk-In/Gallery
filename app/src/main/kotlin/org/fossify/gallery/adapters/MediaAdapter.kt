@@ -101,6 +101,7 @@ class MediaAdapter(
     val allowMultiplePicks: Boolean,
     val path: String,
     recyclerView: MyRecyclerView,
+    isShowAll: Boolean? = null,
     itemClick: (Any) -> Unit
 ) : MyRecyclerViewAdapter(activity, recyclerView, itemClick),
     RecyclerViewFastScroller.OnPopupTextUpdate {
@@ -110,7 +111,8 @@ class MediaAdapter(
     private val ITEM_MEDIUM_PHOTO = 2
 
     private val config = activity.config
-    private val viewType = config.getFolderViewType(if (config.showAll) SHOW_ALL else path)
+    private val showAll = isShowAll ?: config.showAll
+    private val viewType = config.getFolderViewType(if (showAll) SHOW_ALL else path)
     private val isListViewType = viewType == VIEW_TYPE_LIST
     private var rotatedImagePaths = ArrayList<String>()
     private var currentMediaHash = media.hashCode()
@@ -122,7 +124,7 @@ class MediaAdapter(
     private var displayFilenames = config.displayFileNames
     private var showFileTypes = config.showThumbnailFileTypes
 
-    var sorting = config.getFolderSorting(if (config.showAll) SHOW_ALL else path)
+    var sorting = config.getFolderSorting(if (showAll) SHOW_ALL else path)
     var dateFormat = config.dateFormat
     var timeFormat = activity.getTimeFormat()
 
@@ -502,7 +504,7 @@ class MediaAdapter(
             activity.getShortcutImage(path, drawable) {
                 val intent = Intent(activity, ViewPagerActivity::class.java).apply {
                     putExtra(PATH, path)
-                    putExtra(SHOW_ALL, config.showAll)
+                    putExtra(SHOW_ALL, showAll)
                     putExtra(SHOW_FAVORITES, path == FAVORITES)
                     putExtra(SHOW_RECYCLE_BIN, path == RECYCLE_BIN)
                     action = Intent.ACTION_VIEW

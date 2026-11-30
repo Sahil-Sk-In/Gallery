@@ -161,9 +161,11 @@ import org.fossify.gallery.helpers.ROTATE_BY_DEVICE_ROTATION
 import org.fossify.gallery.helpers.ROTATE_BY_SYSTEM_SETTING
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SHOW_FAVORITES
+import org.fossify.gallery.helpers.SHOW_IMAGES_ONLY
 import org.fossify.gallery.helpers.SHOW_NEXT_ITEM
 import org.fossify.gallery.helpers.SHOW_PREV_ITEM
 import org.fossify.gallery.helpers.SHOW_RECYCLE_BIN
+import org.fossify.gallery.helpers.SHOW_VIDEOS_ONLY
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
 import org.fossify.gallery.helpers.SLIDESHOW_ANIMATION_FADE
 import org.fossify.gallery.helpers.SLIDESHOW_ANIMATION_NONE
@@ -188,6 +190,7 @@ import kotlin.math.min
 class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, ViewPagerFragment.FragmentListener {
     companion object {
         private const val REQUEST_VIEW_VIDEO = 1
+        private const val REQUEST_TRIM_VIDEO = 2
         private const val SAVED_PATH = "current_path"
     }
 
@@ -196,6 +199,8 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private var mIsFullScreen = false
     private var mPos = -1
     private var mShowAll = false
+    private var mShowImagesOnly = false
+    private var mShowVideosOnly = false
     private var mIsSlideshowActive = false
     private var mPrevHashcode = 0
 
@@ -402,6 +407,14 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             } else if (resultData.getBooleanExtra(GO_TO_PREV_ITEM, false)) {
                 goToPrevItem()
             }
+        } else if (requestCode == REQUEST_TRIM_VIDEO && resultCode == Activity.RESULT_OK) {
+            val trimmedPath = resultData?.getStringExtra(PATH)
+            if (!trimmedPath.isNullOrEmpty()) {
+                mPath = trimmedPath
+                mPos = -1
+                mPrevHashcode = 0
+            }
+            refreshViewPager(true)
         }
         super.onActivityResult(requestCode, resultCode, resultData)
     }
@@ -424,8 +437,16 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             try {
                 mPath = savedPath.ifEmpty { intent.getStringExtra(PATH).orEmpty() }
 
-                // make sure "Open Recycle Bin" works well with "Show all folders content"
-                mShowAll = config.showAll && (mPath.isNotEmpty() && !mPath.startsWith(recycleBinPath))
+                // Make sure "Open Recycle Bin" works well with "Show all folders content".
+                // Prefer the value passed by the caller, because config.showAll can be stale.
+                val showAllExtra = intent.getBooleanExtra(SHOW_ALL, false)
+                mShowAll = if (intent.hasExtra(SHOW_ALL)) {
+                    showAllExtra
+                } else {
+                    config.showAll && (mPath.isNotEmpty() && !mPath.startsWith(recycleBinPath))
+                }
+                mShowImagesOnly = intent.getBooleanExtra(SHOW_IMAGES_ONLY, false)
+                mShowVideosOnly = intent.getBooleanExtra(SHOW_VIDEOS_ONLY, false)
             } catch (e: Exception) {
                 showErrorToast(e)
                 finish()
@@ -1337,7 +1358,10 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun gotMedia(thumbnailItems: ArrayList<ThumbnailItem>, ignorePlayingVideos: Boolean = false, refetchViewPagerPosition: Boolean = false) {
         val media = thumbnailItems.asSequence().filter {
             it is Medium && !mIgnoredPaths.contains(it.path)
-        }.map { it as Medium }.toMutableList() as ArrayList<Medium>
+        }.map { it as Medium }.filter {
+            (!mShowVideosOnly || it.type == TYPE_VIDEOS) &&
+                (!mShowImagesOnly || it.type != TYPE_VIDEOS)
+        }.toMutableList() as ArrayList<Medium>
 
         if (isDirEmpty(media) || media.hashCode() == mPrevHashcode) {
             return
@@ -1451,6 +1475,19 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     override fun goToNextItem() {
         binding.viewPager.setCurrentItem(binding.viewPager.currentItem + 1, false)
         checkOrientation()
+    }
+
+    override fun supportsVideoActions() = true
+
+    override fun deleteCurrentMedium() {
+        checkDeleteConfirmation()
+    }
+
+    override fun trimCurrentVideo(path: String) {
+        startActivityForResult(
+            Intent(this, VideoTrimActivity::class.java).putExtra(PATH, path),
+            REQUEST_TRIM_VIDEO
+        )
     }
 
     override fun launchViewVideoIntent(path: String) {

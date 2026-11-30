@@ -968,8 +968,9 @@ fun Context.getCachedMedia(
 
         val filterMedia = config.filterMedia
         media = (when {
-            getVideosOnly -> media.filter { it.type == TYPE_VIDEOS }
-            getImagesOnly -> media.filter { it.type == TYPE_IMAGES }
+            getVideosOnly -> media.filter { it.type == TYPE_VIDEOS && filterMedia and TYPE_VIDEOS != 0 }
+            // "images only" must match the async fetcher, which excludes videos and respects per-type filters.
+            getImagesOnly -> media.filter { it.type != TYPE_VIDEOS && filterMedia and it.type != 0 }
             else -> media.filter {
                 (filterMedia and TYPE_IMAGES != 0 && it.type == TYPE_IMAGES)
                         || (filterMedia and TYPE_VIDEOS != 0 && it.type == TYPE_VIDEOS)

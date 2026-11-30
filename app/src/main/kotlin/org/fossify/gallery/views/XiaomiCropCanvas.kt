@@ -34,6 +34,7 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         set(value) {
             field = value
             updateImageBounds()
+            constrainCropRect()
             invalidate()
         }
     var isFlippedHorizontal: Boolean = false
@@ -87,7 +88,7 @@ class XiaomiCropCanvas @JvmOverloads constructor(
     fun rotate90() {
         rotate90Steps = (rotate90Steps + 1) % 4
         updateImageBounds()
-        resetCrop()
+        resetCropRect()
     }
 
     fun flipHorizontal() {
@@ -102,7 +103,17 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         invalidate()
     }
 
+    fun resetCropRect() {
+        targetAspectRatio = 0f
+        cropRect.set(imageBounds)
+        invalidate()
+    }
+
     fun resetCrop() {
+        resetAll()
+    }
+
+    fun resetAll() {
         rotate90Steps = 0
         fineAngle = 0f
         isFlippedHorizontal = false
@@ -127,9 +138,13 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         val availW = viewW - (pad * 2)
         val availH = viewH - (pad * 2)
 
-        val isSwapped = (rotate90Steps % 2 != 0)
-        val bmpW = if (isSwapped) bmp.height.toFloat() else bmp.width.toFloat()
-        val bmpH = if (isSwapped) bmp.width.toFloat() else bmp.height.toFloat()
+        val totalRot = getTotalRotation()
+        val tempMatrix = Matrix()
+        if (totalRot != 0f) tempMatrix.postRotate(totalRot)
+        val srcRect = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
+        tempMatrix.mapRect(srcRect)
+        val bmpW = srcRect.width()
+        val bmpH = srcRect.height()
 
         val scale = min(availW / bmpW, availH / bmpH)
         val scaledW = bmpW * scale
@@ -144,7 +159,7 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         drawMatrix.postTranslate(-bmp.width / 2f, -bmp.height / 2f)
         if (isFlippedHorizontal) drawMatrix.postScale(-1f, 1f)
         if (isFlippedVertical) drawMatrix.postScale(1f, -1f)
-        drawMatrix.postRotate(getTotalRotation())
+        drawMatrix.postRotate(totalRot)
         drawMatrix.postScale(scale, scale)
         drawMatrix.postTranslate(viewW / 2f, viewH / 2f)
 
@@ -335,14 +350,32 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         val src = baseBitmap ?: return null
         if (src.isRecycled) return null
 
-        // 1. First, apply rotation and flipping to the full-resolution bitmap
         val totalRot = getTotalRotation()
-        val matrix = Matrix()
-        if (isFlippedHorizontal) matrix.postScale(-1f, 1f)
-        if (isFlippedVertical) matrix.postScale(1f, -1f)
-        if (totalRot != 0f) matrix.postRotate(totalRot)
+        val hasTransform = isFlippedHorizontal || isFlippedVertical || totalRot != 0f
+        val hasCrop = !cropRect.isEmpty && !imageBounds.isEmpty &&
+            (kotlin.math.abs(cropRect.left - imageBounds.left) > 2f ||
+             kotlin.math.abs(cropRect.top - imageBounds.top) > 2f ||
+             kotlin.math.abs(cropRect.right - imageBounds.right) > 2f ||
+             kotlin.math.abs(cropRect.bottom - imageBounds.bottom) > 2f)
 
-        val transformedBitmap = Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
+        if (!hasTransform && !hasCrop) {
+            return src
+        }
+
+        // 1. First, apply rotation and flipping to the full-resolution bitmap
+        val transformedBitmap = if (hasTransform) {
+            val matrix = Matrix()
+            if (isFlippedHorizontal) matrix.postScale(-1f, 1f)
+            if (isFlippedVertical) matrix.postScale(1f, -1f)
+            if (totalRot != 0f) matrix.postRotate(totalRot)
+            Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
+        } else {
+            src
+        }
+
+        if (!hasCrop) {
+            return transformedBitmap
+        }
 
         // 2. Map normalized crop coordinates relative to imageBounds
         val normLeft = ((cropRect.left - imageBounds.left) / imageBounds.width()).coerceIn(0f, 1f)
@@ -355,6 +388,10 @@ class XiaomiCropCanvas @JvmOverloads constructor(
         val cropW = (normWidth * transformedBitmap.width).toInt().coerceIn(1, transformedBitmap.width - cropX)
         val cropH = (normHeight * transformedBitmap.height).toInt().coerceIn(1, transformedBitmap.height - cropY)
 
-        return Bitmap.createBitmap(transformedBitmap, cropX, cropY, cropW, cropH)
+        val cropped = Bitmap.createBitmap(transformedBitmap, cropX, cropY, cropW, cropH)
+        if (transformedBitmap != src && transformedBitmap != cropped) {
+            transformedBitmap.recycle()
+        }
+        return cropped
     }
 }

@@ -131,7 +131,9 @@ import org.fossify.gallery.helpers.PICKED_PATHS
 import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
 import org.fossify.gallery.helpers.SHOW_ALL
+import org.fossify.gallery.helpers.SHOW_IMAGES_ONLY
 import org.fossify.gallery.helpers.SHOW_TEMP_HIDDEN_DURATION
+import org.fossify.gallery.helpers.SHOW_VIDEOS_ONLY
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
 import org.fossify.gallery.helpers.TYPE_GIFS
 import org.fossify.gallery.helpers.TYPE_IMAGES
@@ -1809,8 +1811,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.homeCategoriesHolder.cardAllPhotos.setOnClickListener {
             Intent(this, MediaActivity::class.java).apply {
                 putExtra(DIRECTORY, "")
-                putExtra(GET_IMAGE_INTENT, true)
                 putExtra(SHOW_ALL, true)
+                putExtra(SHOW_IMAGES_ONLY, true)
                 putExtra(SKIP_AUTHENTICATION, true)
                 startActivity(this)
             }
@@ -1819,8 +1821,8 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
         binding.homeCategoriesHolder.cardAllVideos.setOnClickListener {
             Intent(this, MediaActivity::class.java).apply {
                 putExtra(DIRECTORY, "")
-                putExtra(GET_VIDEO_INTENT, true)
                 putExtra(SHOW_ALL, true)
+                putExtra(SHOW_VIDEOS_ONLY, true)
                 putExtra(SKIP_AUTHENTICATION, true)
                 startActivity(this)
             }

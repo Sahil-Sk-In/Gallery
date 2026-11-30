@@ -75,8 +75,8 @@ import org.fossify.gallery.extensions.getHumanizedFilename
 import org.fossify.gallery.extensions.isDownloadsFolder
 import org.fossify.gallery.extensions.launchAbout
 import org.fossify.gallery.extensions.launchCamera
-import org.fossify.gallery.extensions.launchSettings
 import org.fossify.gallery.extensions.launchGesturePlayer
+import org.fossify.gallery.extensions.launchSettings
 import org.fossify.gallery.extensions.mediaDB
 import org.fossify.gallery.extensions.movePathsInRecycleBin
 import org.fossify.gallery.extensions.openPath
@@ -100,11 +100,12 @@ import org.fossify.gallery.helpers.RECYCLE_BIN
 import org.fossify.gallery.helpers.SET_WALLPAPER_INTENT
 import org.fossify.gallery.helpers.SHOW_ALL
 import org.fossify.gallery.helpers.SHOW_FAVORITES
+import org.fossify.gallery.helpers.SHOW_IMAGES_ONLY
 import org.fossify.gallery.helpers.SHOW_RECYCLE_BIN
+import org.fossify.gallery.helpers.SHOW_VIDEOS_ONLY
 import org.fossify.gallery.helpers.SHOW_TEMP_HIDDEN_DURATION
 import org.fossify.gallery.helpers.SKIP_AUTHENTICATION
 import org.fossify.gallery.helpers.SLIDESHOW_START_ON_ENTER
-import org.fossify.gallery.helpers.VIDEO_PLAYER_APP
 import org.fossify.gallery.helpers.VIDEO_PLAYER_SYSTEM
 import org.fossify.gallery.interfaces.MediaOperationsListener
 import org.fossify.gallery.models.Medium
@@ -122,6 +123,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     private var mIsGetImageIntent = false
     private var mIsGetVideoIntent = false
     private var mIsGetAnyIntent = false
+    private var mShowImagesOnly = false
+    private var mShowVideosOnly = false
     private var mIsGettingMedia = false
     private var mAllowPickingMultiple = false
     private var mShowAll = false
@@ -160,6 +163,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             mIsGetImageIntent = getBooleanExtra(GET_IMAGE_INTENT, false)
             mIsGetVideoIntent = getBooleanExtra(GET_VIDEO_INTENT, false)
             mIsGetAnyIntent = getBooleanExtra(GET_ANY_INTENT, false)
+            mShowImagesOnly = getBooleanExtra(SHOW_IMAGES_ONLY, false)
+            mShowVideosOnly = getBooleanExtra(SHOW_VIDEOS_ONLY, false)
             mAllowPickingMultiple = getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
         }
 
@@ -257,7 +262,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         binding.mediaEmptyTextPlaceholder2.bringToFront()
 
         // do not refresh Random sorted files after opening a fullscreen image and going Back
-        val isRandomSorting = config.getFolderSorting(mPath) and SORT_BY_RANDOM != 0
+        val isRandomSorting = config.getFolderSorting(if (mShowAll) SHOW_ALL else mPath) and SORT_BY_RANDOM != 0
         if (mMedia.isEmpty() || !isRandomSorting || (isRandomSorting && !mWasFullscreenViewOpen)) {
             if (shouldSkipAuthentication() || mShowAll || mPath.isEmpty()) {
                 tryLoadGallery()
@@ -301,7 +306,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (config.showAll && !isChangingConfigurations) {
+        if (mShowAll && !isChangingConfigurations) {
             config.temporarilyShowHidden = false
             config.tempSkipDeleteConfirmation = false
             config.tempSkipRecycleBin = false
@@ -317,7 +322,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             binding.mediaMenu.closeSearch()
             true
         } else {
-            if (config.showAll) {
+            if (config.showAll && !shouldSkipAuthentication()) {
                 appLockManager.lock()
             }
 
@@ -413,6 +418,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 putExtra(SKIP_AUTHENTICATION, shouldSkipAuthentication())
                 putExtra(PATH, item.path)
                 putExtra(SHOW_ALL, mShowAll)
+                putExtra(SHOW_IMAGES_ONLY, mShowImagesOnly)
+                putExtra(SHOW_VIDEOS_ONLY, mShowVideosOnly)
                 putExtra(SLIDESHOW_START_ON_ENTER, true)
                 startActivity(this)
             }
@@ -475,9 +482,12 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 else -> getHumanizedFilename(mPath)
             }
 
+            val isPhotoOnly = (mIsGetImageIntent || mShowImagesOnly) && !(mIsGetVideoIntent || mShowVideosOnly)
+            val isVideoOnly = (mIsGetVideoIntent || mShowVideosOnly) && !(mIsGetImageIntent || mShowImagesOnly)
+
             val titleText = when {
-                mShowAll && mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
-                mShowAll && mIsGetVideoIntent && !mIsGetImageIntent -> "All Videos"
+                mShowAll && isPhotoOnly -> getString(R.string.all_photos)
+                mShowAll && isVideoOnly -> getString(R.string.all_videos)
                 mShowAll -> getString(R.string.all_files)
                 mPath == RECYCLE_BIN -> "System Bin"
                 else -> dirName
@@ -486,8 +496,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
             val searchHint = if (mShowAll) {
                 when {
-                    mIsGetImageIntent && !mIsGetVideoIntent -> "All Photos"
-                    mIsGetVideoIntent && !mIsGetImageIntent -> "All Videos"
+                    isPhotoOnly -> getString(R.string.all_photos)
+                    isVideoOnly -> getString(R.string.all_videos)
                     else -> getString(org.fossify.commons.R.string.search_files)
                 }
             } else if (mPath == RECYCLE_BIN) {
@@ -529,7 +539,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
                 isAGetIntent = mIsGetImageIntent || mIsGetVideoIntent || mIsGetAnyIntent,
                 allowMultiplePicks = mAllowPickingMultiple,
                 path = mPath,
-                recyclerView = binding.mediaGrid
+                recyclerView = binding.mediaGrid,
+                isShowAll = mShowAll
             ) {
                 if (it is Medium && !isFinishing) {
                     itemClicked(it.path)
@@ -562,7 +573,7 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
     }
 
     private fun checkLastMediaChanged() {
-        if (isDestroyed || config.getFolderSorting(mPath) and SORT_BY_RANDOM != 0) {
+        if (isDestroyed || config.getFolderSorting(if (mShowAll) SHOW_ALL else mPath) and SORT_BY_RANDOM != 0) {
             return
         }
 
@@ -677,13 +688,15 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
         }
 
         mIsGettingMedia = true
+        val videosOnly = (mIsGetVideoIntent && !mIsGetImageIntent) || (mShowVideosOnly && !mShowImagesOnly)
+        val imagesOnly = (mIsGetImageIntent && !mIsGetVideoIntent) || (mShowImagesOnly && !mShowVideosOnly)
         if (mLoadedInitialPhotos) {
             startAsyncTask()
         } else {
             getCachedMedia(
                 mPath,
-                mIsGetVideoIntent && !mIsGetImageIntent,
-                mIsGetImageIntent && !mIsGetVideoIntent
+                videosOnly,
+                imagesOnly
             ) {
                 if (it.isEmpty()) {
                     runOnUiThread {
@@ -701,11 +714,13 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
 
     private fun startAsyncTask() {
         mCurrAsyncTask?.stopFetching()
+        val videosOnly = (mIsGetVideoIntent && !mIsGetImageIntent) || (mShowVideosOnly && !mShowImagesOnly)
+        val imagesOnly = (mIsGetImageIntent && !mIsGetVideoIntent) || (mShowImagesOnly && !mShowVideosOnly)
         mCurrAsyncTask = GetMediaAsynctask(
             context = applicationContext,
             mPath = mPath,
-            isPickImage = mIsGetImageIntent && !mIsGetVideoIntent,
-            isPickVideo = mIsGetVideoIntent && !mIsGetImageIntent,
+            isPickImage = imagesOnly,
+            isPickVideo = videosOnly,
             showAll = mShowAll
         ) {
             ensureBackgroundThread {
@@ -989,14 +1004,14 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             finish()
         } else {
             mWasFullscreenViewOpen = true
-            if (!path.isVideoFast()) {
+            if (mShowAll || !path.isVideoFast()) {
                 openInViewPager(path)
                 return
             }
 
             when (config.videoPlayerType) {
                 VIDEO_PLAYER_SYSTEM -> openSystemDefaultPlayer(path)
-                else -> launchGesturePlayer(path)
+                else -> if (config.gestureVideoPlayer) launchGesturePlayer(path) else openInViewPager(path)
             }
         }
     }
@@ -1006,6 +1021,8 @@ class MediaActivity : SimpleActivity(), MediaOperationsListener {
             putExtra(SKIP_AUTHENTICATION, shouldSkipAuthentication())
             putExtra(PATH, path)
             putExtra(SHOW_ALL, mShowAll)
+            putExtra(SHOW_IMAGES_ONLY, mShowImagesOnly)
+            putExtra(SHOW_VIDEOS_ONLY, mShowVideosOnly)
             putExtra(SHOW_FAVORITES, mPath == FAVORITES)
             putExtra(SHOW_RECYCLE_BIN, mPath == RECYCLE_BIN)
             putExtra(IS_FROM_GALLERY, true)

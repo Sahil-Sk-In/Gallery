@@ -7,80 +7,189 @@
     android:layout_height="wrap_content"
     android:paddingTop="@dimen/medium_margin">
 
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/top_actions_end_guideline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_end="@dimen/activity_margin" />
+
+    <ImageView
+        android:id="@+id/video_delete"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/small_margin"
+        android:background="@drawable/darkened_automatic_circle_background"
+        android:contentDescription="@string/delete"
+        android:padding="10dp"
+        android:src="@drawable/ic_delete_vector"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/video_trim"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="@dimen/small_margin"
+        app:tint="@android:color/white"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/video_trim"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/small_margin"
+        android:background="@drawable/darkened_automatic_circle_background"
+        android:contentDescription="@string/trim_video"
+        android:padding="10dp"
+        android:src="@drawable/ic_trim_vector"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/video_playback_speed"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="@dimen/small_margin"
+        tools:visibility="visible" />
+
     <TextView
         android:id="@+id/video_playback_speed"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/big_margin"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/small_margin"
         android:background="@drawable/darkened_automatic_circle_background"
         android:drawablePadding="@dimen/tiny_margin"
         android:gravity="center"
-        android:minWidth="@dimen/video_player_button_width"
-        android:paddingHorizontal="@dimen/normal_margin"
-        android:paddingVertical="@dimen/medium_margin"
+        android:minWidth="48dp"
+        android:paddingHorizontal="@dimen/medium_margin"
         android:textColor="@android:color/white"
         android:visibility="gone"
         app:drawableStartCompat="@drawable/ic_playback_speed_vector"
-        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
+        app:layout_constraintEnd_toStartOf="@id/video_fullscreen_toggle"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="@dimen/small_margin"
         tools:text="1x"
         tools:visibility="visible" />
 
     <ImageView
+        android:id="@+id/video_fullscreen_toggle"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/small_margin"
+        android:background="@drawable/darkened_automatic_circle_background"
+        android:contentDescription="@null"
+        android:padding="10dp"
+        android:src="@drawable/ic_maximize_vector"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/video_toggle_mute"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="@dimen/small_margin"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/video_toggle_mute"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/darkened_automatic_circle_background"
+        android:contentDescription="@null"
+        android:padding="10dp"
+        android:src="@drawable/ic_vector_speaker_on"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/top_actions_end_guideline"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="visible" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/top_actions_barrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="bottom"
+        app:constraint_referenced_ids="video_delete,video_trim,video_playback_speed,video_fullscreen_toggle,video_toggle_mute" />
+
+    <ImageView
         android:id="@+id/video_prev_file"
-        android:layout_width="@dimen/video_player_play_pause_size"
-        android:layout_height="@dimen/video_player_play_pause_size"
-        android:layout_marginStart="@dimen/small_margin"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/medium_margin"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="@dimen/normal_margin"
+        android:contentDescription="@null"
+        android:padding="10dp"
         android:src="@drawable/ic_prev_outline_vector"
         android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintEnd_toStartOf="@id/video_rewind"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
+        app:layout_goneMarginEnd="@dimen/medium_margin"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/video_rewind"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/medium_margin"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@null"
+        android:padding="10dp"
+        android:src="@drawable/ic_rewind_vector"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
         app:layout_constraintEnd_toStartOf="@id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
         tools:visibility="visible" />
 
     <ImageView
         android:id="@+id/video_toggle_play_pause"
         android:layout_width="@dimen/video_player_play_pause_size"
         android:layout_height="@dimen/video_player_play_pause_size"
+        android:layout_marginTop="@dimen/small_margin"
         android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@null"
         android:padding="@dimen/small_margin"
         android:src="@drawable/ic_pause_outline_vector"
         android:visibility="invisible"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/top_actions_barrier"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/video_forward"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="@dimen/medium_margin"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@null"
+        android:padding="10dp"
+        android:src="@drawable/ic_forward_vector"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintStart_toEndOf="@id/video_toggle_play_pause"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
         tools:visibility="visible" />
 
     <ImageView
         android:id="@+id/video_next_file"
-        android:layout_width="@dimen/video_player_play_pause_size"
-        android:layout_height="@dimen/video_player_play_pause_size"
-        android:layout_marginEnd="@dimen/small_margin"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="@dimen/medium_margin"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="@dimen/normal_margin"
+        android:contentDescription="@null"
+        android:padding="10dp"
         android:src="@drawable/ic_next_outline_vector"
         android:visibility="invisible"
-        app:layout_constraintStart_toEndOf="@id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintStart_toEndOf="@id/video_forward"
+        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
+        app:layout_goneMarginStart="@dimen/medium_margin"
         tools:visibility="visible" />
 
     <TextView
         android:id="@+id/video_curr_time"
         android:layout_width="wrap_content"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:gravity="center_vertical"
-        android:paddingLeft="@dimen/activity_margin"
-        android:paddingRight="@dimen/activity_margin"
+        android:minHeight="40dp"
+        android:paddingHorizontal="@dimen/activity_margin"
         android:shadowColor="@color/default_background_color"
         android:shadowRadius="2"
         android:textColor="@android:color/white"
-        app:layout_constraintBottom_toBottomOf="@+id/video_seekbar"
+        app:layout_constraintBottom_toBottomOf="@id/video_seekbar"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="@+id/video_seekbar"
+        app:layout_constraintTop_toTopOf="@id/video_seekbar"
         tools:text="00:00" />
 
     <org.fossify.commons.views.MySeekBar
@@ -89,9 +198,10 @@
         android:layout_height="wrap_content"
         android:paddingTop="@dimen/activity_margin"
         android:paddingBottom="@dimen/activity_margin"
-        app:layout_constraintEnd_toStartOf="@+id/video_duration"
-        app:layout_constraintStart_toEndOf="@+id/video_curr_time"
-        app:layout_constraintTop_toBottomOf="@+id/video_toggle_play_pause" />
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/video_duration"
+        app:layout_constraintStart_toEndOf="@id/video_curr_time"
+        app:layout_constraintTop_toBottomOf="@id/video_toggle_play_pause" />
 
     <TextView
         android:id="@+id/video_duration"
@@ -99,49 +209,14 @@
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:gravity="center_vertical"
-        android:paddingLeft="@dimen/activity_margin"
-        android:paddingRight="@dimen/activity_margin"
+        android:minHeight="40dp"
+        android:paddingHorizontal="@dimen/activity_margin"
         android:shadowColor="@color/default_background_color"
         android:shadowRadius="2"
         android:textColor="@android:color/white"
-        app:layout_constraintBottom_toBottomOf="@+id/video_seekbar"
+        app:layout_constraintBottom_toBottomOf="@id/video_seekbar"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/video_toggle_play_pause"
-        app:layout_constraintTop_toTopOf="@+id/video_seekbar"
+        app:layout_constraintTop_toTopOf="@id/video_seekbar"
         tools:text="00:00" />
-
-    <ImageView
-        android:id="@+id/video_fullscreen_toggle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/normal_margin"
-        android:background="@drawable/darkened_automatic_circle_background"
-        android:gravity="center"
-        android:minWidth="@dimen/video_player_button_width"
-        android:paddingHorizontal="@dimen/normal_margin"
-        android:paddingVertical="@dimen/medium_margin"
-        android:src="@drawable/ic_maximize_vector"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
-        app:layout_constraintEnd_toStartOf="@id/video_toggle_mute"
-        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
-        tools:visibility="visible" />
-
-    <ImageView
-        android:id="@+id/video_toggle_mute"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/big_margin"
-        android:background="@drawable/darkened_automatic_circle_background"
-        android:gravity="center"
-        android:minWidth="@dimen/video_player_button_width"
-        android:paddingHorizontal="@dimen/normal_margin"
-        android:paddingVertical="@dimen/medium_margin"
-        android:src="@drawable/ic_vector_speaker_on"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
-        tools:visibility="visible" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

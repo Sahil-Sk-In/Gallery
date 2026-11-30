@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
@@ -41,12 +42,8 @@ class EditActivity : SimpleActivity() {
     private var loadedBitmap: Bitmap? = null
 
     private var isCropTab = true
-    private var currentShapeIndex = 0
-    private val shapeModes = listOf(
-        Pair(XiaomiMarkupCanvas.Mode.SHAPE_ARROW, "Arrow"),
-        Pair(XiaomiMarkupCanvas.Mode.SHAPE_RECT, "Rect"),
-        Pair(XiaomiMarkupCanvas.Mode.SHAPE_CIRCLE, "Circle")
-    )
+    private var activeMarkupTool = XiaomiMarkupCanvas.Mode.DOODLE
+    private var activeShapeMode = XiaomiMarkupCanvas.Mode.SHAPE_ARROW
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,10 +110,12 @@ class EditActivity : SimpleActivity() {
     private fun loadBitmap() {
         ensureBackgroundThread {
             try {
+                val maxDim = 4096
                 val bmp = Glide.with(applicationContext)
                     .asBitmap()
                     .load(uri)
-                    .submit(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL)
+                    .override(maxDim, maxDim)
+                    .submit()
                     .get()
 
                 loadedBitmap = bmp
@@ -144,7 +143,7 @@ class EditActivity : SimpleActivity() {
             } else {
                 binding.cropCanvas.resetCrop()
                 binding.cropRuler.resetAngle()
-                binding.tvCropDegree.text = "0°"
+                binding.textCropRotate.text = "Rotate"
             }
         }
 
@@ -192,31 +191,39 @@ class EditActivity : SimpleActivity() {
 
             binding.cropControls.beVisible()
             binding.markupControls.beGone()
+            binding.markupPopoverCard.beGone()
+            binding.markupCanvas.unselectAll()
 
             binding.cropCanvas.beVisible()
             binding.markupCanvas.beGone()
 
             updateUndoRedoState(canUndo = true, canRedo = false)
         } else {
-            // Synchronize cropped bitmap to markup canvas
-            val currentCropped = binding.cropCanvas.getCroppedBitmap() ?: loadedBitmap
-            if (currentCropped != null) {
-                binding.markupCanvas.baseBitmap = currentCropped
+            // Synchronize cropped bitmap to markup canvas off the UI thread
+            ensureBackgroundThread {
+                val currentCropped = binding.cropCanvas.getCroppedBitmap() ?: loadedBitmap
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        if (currentCropped != null) {
+                            binding.markupCanvas.baseBitmap = currentCropped
+                        }
+
+                        // Highlight Markup tab
+                        binding.tabMarkup.setBackgroundResource(R.drawable.miui_tab_selected_bg)
+                        binding.tabMarkup.setTextColor(Color.BLACK)
+                        binding.tabCrop.background = null
+                        binding.tabCrop.setTextColor(Color.parseColor("#B0B0B8"))
+
+                        binding.markupControls.beVisible()
+                        binding.cropControls.beGone()
+
+                        binding.markupCanvas.beVisible()
+                        binding.cropCanvas.beGone()
+
+                        updateUndoRedoState(binding.markupCanvas.canUndo(), binding.markupCanvas.canRedo())
+                    }
+                }
             }
-
-            // Highlight Markup tab
-            binding.tabMarkup.setBackgroundResource(R.drawable.miui_tab_selected_bg)
-            binding.tabMarkup.setTextColor(Color.BLACK)
-            binding.tabCrop.background = null
-            binding.tabCrop.setTextColor(Color.parseColor("#B0B0B8"))
-
-            binding.markupControls.beVisible()
-            binding.cropControls.beGone()
-
-            binding.markupCanvas.beVisible()
-            binding.cropCanvas.beGone()
-
-            updateUndoRedoState(binding.markupCanvas.canUndo(), binding.markupCanvas.canRedo())
         }
     }
 
@@ -228,8 +235,8 @@ class EditActivity : SimpleActivity() {
         binding.btnCropAuto.setOnClickListener {
             binding.cropCanvas.resetCrop()
             binding.cropRuler.resetAngle()
-            binding.tvCropDegree.text = "0°"
-            toast("Auto adjusted")
+            binding.textCropRotate.text = "Rotate"
+            toast("Reset")
         }
 
         binding.btnCropRotate90.setOnClickListener {
@@ -237,25 +244,24 @@ class EditActivity : SimpleActivity() {
         }
 
         binding.cropRuler.onAngleChanged = { angle ->
-            binding.tvCropDegree.text = "${angle.roundToInt()}°"
+            val deg = angle.roundToInt()
+            binding.textCropRotate.text = if (deg == 0) "Rotate" else "${deg}°"
             binding.cropCanvas.fineAngle = angle
         }
 
-        // Aspect ratio card toggle
+        // Contextual switch: Aspect chips replace Ruler when Aspect is tapped
         binding.cardCropAspect.setOnClickListener {
-            if (binding.aspectChipsScroll.isVisible()) {
-                binding.aspectChipsScroll.beGone()
-                setCardNormal(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
-            } else {
-                binding.aspectChipsScroll.beVisible()
-                setCardSelected(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
-            }
+            binding.cropRulerPanel.beGone()
+            binding.aspectChipsScroll.beVisible()
+            setCardSelected(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
+            setCardNormal(binding.cardCropRotate, binding.textCropRotate, binding.iconCropRotate)
         }
 
         binding.cardCropRotate.setOnClickListener {
+            binding.aspectChipsScroll.beGone()
+            binding.cropRulerPanel.beVisible()
             setCardSelected(binding.cardCropRotate, binding.textCropRotate, binding.iconCropRotate)
             setCardNormal(binding.cardCropAspect, binding.textCropAspect, binding.iconCropAspect)
-            binding.aspectChipsScroll.beGone()
         }
 
         binding.cardCropFlipH.setOnClickListener {
@@ -268,12 +274,12 @@ class EditActivity : SimpleActivity() {
 
         // Aspect chips
         val chips = listOf(
-            Triple(binding.chipFree, 0f, "Free"),
+            Triple(binding.chipFree, 0f, "Custom"),
             Triple(binding.chip11, 1f, "1:1"),
-            Triple(binding.chip169, 16f / 9f, "16:9"),
-            Triple(binding.chip916, 9f / 16f, "9:16"),
+            Triple(binding.chip34, 3f / 4f, "3:4"),
             Triple(binding.chip43, 4f / 3f, "4:3"),
-            Triple(binding.chip34, 3f / 4f, "3:4")
+            Triple(binding.chip169, 16f / 9f, "16:9"),
+            Triple(binding.chip916, 9f / 16f, "9:16")
         )
 
         chips.forEach { (chip, ratio, _) ->
@@ -293,26 +299,89 @@ class EditActivity : SimpleActivity() {
     }
 
     private fun setupMarkupControls() {
-        // Color palette
+        // Hide floating popover as soon as user draws or interacts on canvas
+        binding.markupCanvas.onInteractionStarted = {
+            if (binding.markupPopoverCard.isVisible()) {
+                binding.markupPopoverCard.beGone()
+            }
+        }
+
+        binding.markupCanvas.onEditTextRequested = { existingItem ->
+            showTextInputDialog(existingItem)
+        }
+
+        // Stroke size SeekBar
+        binding.seekbarStrokeSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    binding.markupCanvas.strokeWidthPx = (progress + 4).toFloat()
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // 9-color palette
         val colors = listOf(
-            Pair(binding.colorYellow, 0xFFFFCE16.toInt()),
             Pair(binding.colorWhite, 0xFFFFFFFF.toInt()),
+            Pair(binding.colorGray, 0xFF8E8E93.toInt()),
+            Pair(binding.colorBlack, 0xFF000000.toInt()),
             Pair(binding.colorRed, 0xFFFF4444.toInt()),
-            Pair(binding.colorBlue, 0xFF33B5E5.toInt()),
-            Pair(binding.colorGreen, 0xFF99CC00.toInt()),
-            Pair(binding.colorBlack, 0xFF000000.toInt())
+            Pair(binding.colorOrange, 0xFFFF9800.toInt()),
+            Pair(binding.colorYellow, 0xFFFFCE16.toInt()),
+            Pair(binding.colorGreen, 0xFF4CAF50.toInt()),
+            Pair(binding.colorBlue, 0xFF2196F3.toInt()),
+            Pair(binding.colorPurple, 0xFF9C27B0.toInt())
         )
 
         colors.forEach { (view, col) ->
             view.setOnClickListener {
                 binding.markupCanvas.currentColor = col
-                colors.forEach { (v, _) -> v.scaleX = if (v == view) 1.25f else 1.0f; v.scaleY = v.scaleX }
+                colors.forEach { (v, _) ->
+                    val s = if (v == view) 1.25f else 1.0f
+                    v.scaleX = s
+                    v.scaleY = s
+                }
             }
         }
         binding.colorYellow.scaleX = 1.25f
         binding.colorYellow.scaleY = 1.25f
 
-        // Markup mode cards
+        // Mosaic styles
+        val mosaicButtons = listOf(
+            Pair(binding.mosaicPixelLarge, XiaomiMarkupCanvas.MosaicStyle.PIXEL_LARGE),
+            Pair(binding.mosaicPixelFine, XiaomiMarkupCanvas.MosaicStyle.PIXEL_FINE),
+            Pair(binding.mosaicBlur, XiaomiMarkupCanvas.MosaicStyle.BLUR)
+        )
+        mosaicButtons.forEach { (btn, style) ->
+            btn.setOnClickListener {
+                binding.markupCanvas.currentMosaicStyle = style
+                mosaicButtons.forEach { (b, _) ->
+                    b.setBackgroundResource(if (b == btn) R.drawable.miui_card_bg_selected else R.drawable.miui_card_bg_normal)
+                    b.setTextColor(if (b == btn) Color.BLACK else Color.WHITE)
+                }
+            }
+        }
+
+        // Shape sub-types
+        val shapeButtons = listOf(
+            Triple(binding.shapeLine, XiaomiMarkupCanvas.Mode.SHAPE_LINE, "Line"),
+            Triple(binding.shapeRect, XiaomiMarkupCanvas.Mode.SHAPE_RECT, "Box"),
+            Triple(binding.shapeCircle, XiaomiMarkupCanvas.Mode.SHAPE_CIRCLE, "Circle"),
+            Triple(binding.shapeArrow, XiaomiMarkupCanvas.Mode.SHAPE_ARROW, "Arrow")
+        )
+        shapeButtons.forEach { (btn, mode, _) ->
+            btn.setOnClickListener {
+                activeShapeMode = mode
+                activeMarkupTool = mode
+                binding.markupCanvas.currentMode = mode
+                shapeButtons.forEach { (b, _, _) ->
+                    b.setBackgroundResource(if (b == btn) R.drawable.miui_card_bg_selected else R.drawable.miui_card_bg_normal)
+                    b.setTextColor(if (b == btn) Color.BLACK else Color.WHITE)
+                }
+            }
+        }
+
         val markupCards = listOf(
             binding.cardMarkupDoodle,
             binding.cardMarkupMosaic,
@@ -332,51 +401,112 @@ class EditActivity : SimpleActivity() {
             }
         }
 
+        fun showPopoverFor(tool: XiaomiMarkupCanvas.Mode, toggleIfSame: Boolean) {
+            if (toggleIfSame && binding.markupPopoverCard.isVisible()) {
+                binding.markupPopoverCard.beGone()
+                return
+            }
+            binding.markupPopoverCard.beVisible()
+            when (tool) {
+                XiaomiMarkupCanvas.Mode.DOODLE -> {
+                    binding.strokeSliderRow.beVisible()
+                    binding.markupColorsScroll.beVisible()
+                    binding.mosaicStylesRow.beGone()
+                    binding.shapeTypesRow.beGone()
+                }
+                XiaomiMarkupCanvas.Mode.MOSAIC -> {
+                    binding.strokeSliderRow.beVisible()
+                    binding.markupColorsScroll.beGone()
+                    binding.mosaicStylesRow.beVisible()
+                    binding.shapeTypesRow.beGone()
+                }
+                XiaomiMarkupCanvas.Mode.ERASER -> {
+                    binding.strokeSliderRow.beVisible()
+                    binding.markupColorsScroll.beGone()
+                    binding.mosaicStylesRow.beGone()
+                    binding.shapeTypesRow.beGone()
+                }
+                XiaomiMarkupCanvas.Mode.SHAPE_LINE,
+                XiaomiMarkupCanvas.Mode.SHAPE_RECT,
+                XiaomiMarkupCanvas.Mode.SHAPE_CIRCLE,
+                XiaomiMarkupCanvas.Mode.SHAPE_ARROW -> {
+                    binding.strokeSliderRow.beVisible()
+                    binding.markupColorsScroll.beVisible()
+                    binding.mosaicStylesRow.beGone()
+                    binding.shapeTypesRow.beVisible()
+                }
+                XiaomiMarkupCanvas.Mode.TEXT -> {
+                    binding.markupPopoverCard.beGone()
+                }
+            }
+        }
+
         binding.cardMarkupDoodle.setOnClickListener {
+            val isSame = activeMarkupTool == XiaomiMarkupCanvas.Mode.DOODLE
+            activeMarkupTool = XiaomiMarkupCanvas.Mode.DOODLE
             binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.DOODLE
             selectMarkupCard(it)
+            showPopoverFor(XiaomiMarkupCanvas.Mode.DOODLE, toggleIfSame = isSame)
         }
 
         binding.cardMarkupMosaic.setOnClickListener {
+            val isSame = activeMarkupTool == XiaomiMarkupCanvas.Mode.MOSAIC
+            activeMarkupTool = XiaomiMarkupCanvas.Mode.MOSAIC
             binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.MOSAIC
             selectMarkupCard(it)
+            showPopoverFor(XiaomiMarkupCanvas.Mode.MOSAIC, toggleIfSame = isSame)
         }
 
         binding.cardMarkupEraser.setOnClickListener {
+            val isSame = activeMarkupTool == XiaomiMarkupCanvas.Mode.ERASER
+            activeMarkupTool = XiaomiMarkupCanvas.Mode.ERASER
             binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.ERASER
             selectMarkupCard(it)
+            showPopoverFor(XiaomiMarkupCanvas.Mode.ERASER, toggleIfSame = isSame)
         }
 
         binding.cardMarkupShape.setOnClickListener {
-            val (mode, label) = shapeModes[currentShapeIndex]
-            binding.markupCanvas.currentMode = mode
-            binding.textMarkupShape.text = label
-            currentShapeIndex = (currentShapeIndex + 1) % shapeModes.size
+            val isSame = activeMarkupTool == activeShapeMode
+            activeMarkupTool = activeShapeMode
+            binding.markupCanvas.currentMode = activeShapeMode
             selectMarkupCard(it)
+            showPopoverFor(activeShapeMode, toggleIfSame = isSame)
         }
 
         binding.cardMarkupText.setOnClickListener {
-            showTextInputDialog()
+            activeMarkupTool = XiaomiMarkupCanvas.Mode.TEXT
+            binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.TEXT
+            binding.markupPopoverCard.beGone()
             selectMarkupCard(it)
+            showTextInputDialog(null)
         }
     }
 
-    private fun showTextInputDialog() {
+    private fun showTextInputDialog(existingItem: XiaomiMarkupCanvas.MarkupElement.TextItem?) {
+        val isEditingExisting = existingItem != null && existingItem.text.isNotEmpty()
         val input = EditText(this).apply {
             hint = "Enter text"
-            setText(binding.markupCanvas.currentText)
-            setSelection(text.length)
+            if (isEditingExisting) {
+                setText(existingItem!!.text)
+                setSelection(text.length)
+            }
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Add Text")
+            .setTitle(if (isEditingExisting) "Edit Text" else "Add Text")
             .setView(input)
             .setPositiveButton("OK") { _, _ ->
                 val txt = input.text.toString().trim()
                 if (txt.isNotEmpty()) {
-                    binding.markupCanvas.currentText = txt
-                    binding.markupCanvas.currentMode = XiaomiMarkupCanvas.Mode.TEXT
-                    toast("Tap anywhere on the photo to place text")
+                    if (isEditingExisting) {
+                        binding.markupCanvas.updateTextElement(existingItem!!, txt)
+                    } else if (existingItem != null) {
+                        binding.markupCanvas.addText(txt, existingItem.x, existingItem.y)
+                    } else {
+                        binding.markupCanvas.addTextCenter(txt)
+                    }
+                } else if (isEditingExisting) {
+                    binding.markupCanvas.updateTextElement(existingItem!!, "")
                 }
             }
             .setNegativeButton("Cancel", null)

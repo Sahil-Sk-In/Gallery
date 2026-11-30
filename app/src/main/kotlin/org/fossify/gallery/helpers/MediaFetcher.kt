@@ -340,19 +340,7 @@ class MediaFetcher(val context: Context) {
                 }
             }
 
-            if (isVideo && (isPickImage || filterMedia and TYPE_VIDEOS == 0))
-                continue
-
-            if (isImage && (isPickVideo || filterMedia and TYPE_IMAGES == 0))
-                continue
-
-            if (isGif && filterMedia and TYPE_GIFS == 0)
-                continue
-
-            if (isRaw && filterMedia and TYPE_RAWS == 0)
-                continue
-
-            if (isSvg && filterMedia and TYPE_SVGS == 0)
+            if (shouldSkipMedia(isImage, isVideo, isGif, isRaw, isSvg, isPortrait, isPickImage, isPickVideo, filterMedia))
                 continue
 
             val filename = file.name
@@ -477,19 +465,7 @@ class MediaFetcher(val context: Context) {
                     return@queryCursor
                 }
 
-                if (isVideo && (isPickImage || filterMedia and TYPE_VIDEOS == 0))
-                    return@queryCursor
-
-                if (isImage && (isPickVideo || filterMedia and TYPE_IMAGES == 0))
-                    return@queryCursor
-
-                if (isGif && filterMedia and TYPE_GIFS == 0)
-                    return@queryCursor
-
-                if (isRaw && filterMedia and TYPE_RAWS == 0)
-                    return@queryCursor
-
-                if (isSvg && filterMedia and TYPE_SVGS == 0)
+                if (shouldSkipMedia(isImage, isVideo, isGif, isRaw, isSvg, isPortrait, isPickImage, isPickVideo, filterMedia))
                     return@queryCursor
 
                 if (!showHidden && filename.startsWith('.'))
@@ -563,19 +539,7 @@ class MediaFetcher(val context: Context) {
             if (!isImage && !isVideo && !isGif && !isRaw && !isSvg)
                 continue
 
-            if (isVideo && (isPickImage || filterMedia and TYPE_VIDEOS == 0))
-                continue
-
-            if (isImage && (isPickVideo || filterMedia and TYPE_IMAGES == 0))
-                continue
-
-            if (isGif && filterMedia and TYPE_GIFS == 0)
-                continue
-
-            if (isRaw && filterMedia and TYPE_RAWS == 0)
-                continue
-
-            if (isSvg && filterMedia and TYPE_SVGS == 0)
+            if (shouldSkipMedia(isImage, isVideo, isGif, isRaw, isSvg, isPortrait = false, isPickImage, isPickVideo, filterMedia))
                 continue
 
             if (!showHidden && filename.startsWith('.'))
@@ -899,6 +863,28 @@ class MediaFetcher(val context: Context) {
         } else {
             ""
         }
+    }
+
+    /**
+     * Returns true when a file should be excluded for the current pick mode and media-type filter.
+     */
+    private fun shouldSkipMedia(
+        isImage: Boolean,
+        isVideo: Boolean,
+        isGif: Boolean,
+        isRaw: Boolean,
+        isSvg: Boolean,
+        isPortrait: Boolean,
+        isPickImage: Boolean,
+        isPickVideo: Boolean,
+        filterMedia: Int
+    ): Boolean {
+        return (isVideo && (isPickImage || filterMedia and TYPE_VIDEOS == 0))
+            || (isImage && (isPickVideo || filterMedia and TYPE_IMAGES == 0))
+            || (isGif && (isPickVideo || filterMedia and TYPE_GIFS == 0))
+            || (isRaw && (isPickVideo || filterMedia and TYPE_RAWS == 0))
+            || (isSvg && (isPickVideo || filterMedia and TYPE_SVGS == 0))
+            || (isPortrait && (isPickVideo || filterMedia and TYPE_PORTRAITS == 0))
     }
 
     private fun getFileTypeString(key: String): String {

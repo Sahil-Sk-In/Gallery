@@ -260,6 +260,16 @@
 
     <!-- Player-->
     <string name="video_no_sound">This video has no audio</string>
+    <string name="all_photos">All Photos</string>
+    <string name="all_videos">All Videos</string>
+    <string name="trim_video">Trim video</string>
+    <string name="trim_video_start">Start</string>
+    <string name="trim_video_end">End</string>
+    <string name="trim_video_save">Save</string>
+    <string name="trim_video_saving">Trimming video...</string>
+    <string name="trim_video_saved">Trimmed video saved</string>
+    <string name="trim_video_failed">Failed to trim video</string>
+    <string name="trim_video_invalid_range">Invalid trim range</string>
 
     <!-- FAQ -->
     <string name="faq_1_title">How can I make Fossify Gallery the default device gallery?</string>

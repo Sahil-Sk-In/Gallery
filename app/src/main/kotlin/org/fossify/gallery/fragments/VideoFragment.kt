@@ -3,7 +3,6 @@
 package org.fossify.gallery.fragments
 
 import android.annotation.SuppressLint
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Point
@@ -186,13 +185,27 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             videoSurfaceFrame.controller.settings.swallowDoubleTaps = true
 
             videoPlayOutline.setOnClickListener {
-                if (mConfig.gestureVideoPlayer) activity.launchGesturePlayer(mMedium.path) else togglePlayPause()
+                togglePlayPause()
             }
 
             mPlayPauseButton = bottomVideoTimeHolder.videoTogglePlayPause
             mPlayPauseButton.setOnClickListener {
                 togglePlayPause()
             }
+
+            bottomVideoTimeHolder.videoRewind.setOnClickListener { skip(false) }
+            bottomVideoTimeHolder.videoForward.setOnClickListener { skip(true) }
+            bottomVideoTimeHolder.videoDelete.setOnClickListener {
+                pauseVideo()
+                listener?.deleteCurrentMedium()
+            }
+            bottomVideoTimeHolder.videoTrim.setOnClickListener {
+                pauseVideo()
+                listener?.trimCurrentVideo(mMedium.path)
+            }
+            updateVideoActionButtonsVisibility()
+            bottomVideoTimeHolder.videoRewind.beVisible()
+            bottomVideoTimeHolder.videoForward.beVisible()
 
             mSeekBar = bottomVideoTimeHolder.videoSeekbar
             mPlaybackSpeedPill = playbackSpeedPill
@@ -349,11 +362,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                         doSkip(true)
                     })
 
-                videoSurface.onGlobalLayout {
-                    if (mIsFragmentVisible && mConfig.autoplayVideos && !mConfig.gestureVideoPlayer) {
-                        playVideo()
-                    }
-                }
             }
         }
 
@@ -371,7 +379,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             requireContext().config      // make sure we get a new config, in case the user changed something in the app settings
         requireActivity().updateTextColors(binding.videoHolder)
         val allowVideoGestures = mConfig.allowVideoGestures
-        mTextureView.beGoneIf(mConfig.gestureVideoPlayer || mIsPanorama)
+        mTextureView.beGoneIf(mIsPanorama)
         binding.videoSurfaceFrame.beGoneIf(mTextureView.isGone())
 
         mVolumeSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama)
@@ -379,6 +387,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         checkExtendedDetails()
         initTimeHolder()
+        updateVideoActionButtonsVisibility()
         storeStateVariables()
     }
 
@@ -388,9 +397,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         pauseVideo()
         if (mStoredRememberLastVideoPosition && mIsFragmentVisible && mWasVideoStarted) {
             saveVideoProgress()
-        }
-        if (activity?.isChangingConfigurations == false) {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
@@ -408,8 +414,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
 
         mIsFragmentVisible = menuVisible
-        val shouldPlayVideo = mWasFragmentInit && menuVisible && mConfig.autoplayVideos && !mConfig.gestureVideoPlayer
-        if (shouldPlayVideo) playVideo()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -477,7 +481,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun initExoPlayer() {
-        val shouldSkipInit = activity == null || mConfig.gestureVideoPlayer || mIsPanorama || mExoPlayer != null
+        val shouldSkipInit = activity == null || mIsPanorama || mExoPlayer != null
         if (shouldSkipInit) return
 
         val isContentUri = mMedium.path.startsWith("content://")
@@ -502,8 +506,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             .createMediaSource(MediaItem.fromUri(fileDataSource.uri!!))
 
         fileDataSource.close()
-
-        mPlayOnPrepared = true
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -569,9 +571,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 mVideoSize.x = videoSize.width
                 mVideoSize.y = (videoSize.height / videoSize.pixelWidthHeightRatio).toInt()
                 setVideoSize()
-                if (videoSize.width > videoSize.height && videoSize.height > 0) {
-                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                }
+                // Do not force landscape here. The pager must stay usable in both orientations
+                // and forcing it disrupts swiping between photos and videos.
             }
 
             override fun onPlayerErrorChanged(error: PlaybackException?) {
@@ -655,6 +656,10 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoDuration,
             binding.bottomVideoTimeHolder.videoTogglePlayPause,
+            binding.bottomVideoTimeHolder.videoRewind,
+            binding.bottomVideoTimeHolder.videoForward,
+            binding.bottomVideoTimeHolder.videoDelete,
+            binding.bottomVideoTimeHolder.videoTrim,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
             binding.bottomVideoTimeHolder.videoToggleMute
         ).forEach {
@@ -706,11 +711,34 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mExoPlayer?.setPlaybackSpeed(speed)
     }
 
+    private fun updateVideoActionButtonsVisibility() {
+        val supportsVideoActions = listener?.supportsVideoActions() == true
+        binding.bottomVideoTimeHolder.videoDelete.beVisibleIf(supportsVideoActions)
+        binding.bottomVideoTimeHolder.videoTrim.beVisibleIf(supportsVideoActions)
+    }
+
     private fun skip(forward: Boolean) {
         if (mIsPanorama) {
             return
         } else if (mExoPlayer == null) {
-            playVideo()
+            // Prepare the player but stay paused. Skipping must never start playback.
+            val basePosition = if (mCurrTime > 0L) mCurrTime else mPositionAtPause
+            val rawTarget = if (forward) {
+                basePosition + FAST_FORWARD_VIDEO_MS
+            } else {
+                basePosition - FAST_FORWARD_VIDEO_MS
+            }
+            val target = if (mDuration > 0L) {
+                rawTarget.coerceIn(0L, mDuration)
+            } else {
+                rawTarget.coerceAtLeast(0L)
+            }
+            mPositionWhenInit = target
+            mPositionAtPause = target
+            mCurrTime = target
+            mSeekBar.progress = target.toInt()
+            mCurrTimeView.text = target.getFormattedDuration()
+            initExoPlayer()
             return
         }
 
@@ -723,54 +751,58 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             return
         }
 
+        val playerDuration = mExoPlayer!!.duration
+        val duration = if (playerDuration != C.TIME_UNSET && playerDuration > 0L) {
+            playerDuration
+        } else {
+            mDuration.coerceAtLeast(0L)
+        }
         val curr = mExoPlayer!!.currentPosition
-        var newPosition =
-            if (forward) curr + FAST_FORWARD_VIDEO_MS else curr - FAST_FORWARD_VIDEO_MS
-        newPosition = newPosition.coerceIn(0, maxOf(mExoPlayer!!.duration, 0))
+        val rawPosition = if (forward) curr + FAST_FORWARD_VIDEO_MS else curr - FAST_FORWARD_VIDEO_MS
+        val newPosition = if (duration > 0L) {
+            rawPosition.coerceIn(0L, duration)
+        } else {
+            rawPosition.coerceAtLeast(0L)
+        }
+        mCurrTime = newPosition
         setPosition(newPosition)
     }
 
     override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-        if (fromUser) {
-            val newPosition = progress.toLong()
-            if (mExoPlayer != null) {
-                if (!mWasPlayerInited) {
-                    mPositionWhenInit = newPosition
-                }
-                setPosition(newPosition)
-            }
+        if (!fromUser) {
+            return
+        }
 
-            if (mExoPlayer == null) {
-                mPositionAtPause = newPosition
-                playVideo()
-            }
+        val newPosition = progress.toLong()
+        mCurrTime = newPosition
+        mCurrTimeView.text = newPosition.getFormattedDuration()
+        if (!mIsPlaying) {
+            mPositionAtPause = newPosition
+        }
+        if (mExoPlayer != null && !mWasPlayerInited) {
+            mPositionWhenInit = newPosition
         }
     }
 
     override fun onStartTrackingTouch(seekBar: SeekBar) {
-        if (mExoPlayer == null) {
-            return
-        }
-
-        mExoPlayer!!.playWhenReady = false
         mIsDragged = true
     }
 
     override fun onStopTrackingTouch(seekBar: SeekBar) {
+        mIsDragged = false
         if (mIsPanorama) {
             openPanorama()
             return
         }
 
-        if (mExoPlayer == null) {
-            return
+        val newPosition = seekBar.progress.toLong()
+        mCurrTime = newPosition
+        if (mExoPlayer != null) {
+            setPosition(newPosition)
+        } else {
+            mPositionAtPause = newPosition
+            mCurrTimeView.text = newPosition.getFormattedDuration()
         }
-
-        if (mIsPlaying) {
-            mExoPlayer!!.playWhenReady = true
-        }
-
-        mIsDragged = false
     }
 
     private fun togglePlayPause() {
@@ -804,6 +836,12 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     fun playVideo() {
         if (mExoPlayer == null) {
+            // The user explicitly requested playback. Prepare the player and start it once ready.
+            mPlayOnPrepared = true
+            binding.videoPreview.beGone()
+            binding.videoPlayOutline.beGone()
+            mPlayPauseButton.beVisible()
+            mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_pause_outline_vector)
             initExoPlayer()
             return
         }
@@ -881,7 +919,9 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
             activity?.runOnUiThread {
                 setupTimeHolder()
-                setPosition(0)
+                if (mExoPlayer == null && !mWasVideoStarted && mCurrTime == 0L && mPositionAtPause == 0L) {
+                    setPosition(0)
+                }
             }
         }
     }
@@ -891,10 +931,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             mDuration = mExoPlayer!!.duration
             setupTimeHolder()
             setPosition(mCurrTime)
-
-            if (mIsFragmentVisible && (mConfig.autoplayVideos)) {
-                playVideo()
-            }
         }
 
         if (mPositionWhenInit != 0L && !mWasPlayerInited) {
@@ -961,7 +997,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun setVideoSize() {
-        if (activity == null || mConfig.gestureVideoPlayer) return
+        if (activity == null || mVideoSize.x <= 0 || mVideoSize.y <= 0) return
 
         val videoProportion = mVideoSize.x.toFloat() / mVideoSize.y.toFloat()
         val display = requireActivity().windowManager.defaultDisplay

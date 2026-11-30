@@ -87,7 +87,6 @@ import org.fossify.gallery.helpers.GO_TO_NEXT_ITEM
 import org.fossify.gallery.helpers.GO_TO_PREV_ITEM
 import org.fossify.gallery.helpers.HIDE_SYSTEM_UI_DELAY
 import org.fossify.gallery.helpers.MAX_CLOSE_DOWN_GESTURE_DURATION
-import org.fossify.gallery.helpers.ROTATE_BY_ASPECT_RATIO
 import org.fossify.gallery.helpers.ROTATE_BY_DEVICE_ROTATION
 import org.fossify.gallery.helpers.ROTATE_BY_SYSTEM_SETTING
 import org.fossify.gallery.helpers.SHOW_NEXT_ITEM
@@ -102,7 +101,6 @@ import kotlin.math.min
 open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeListener,
     TextureView.SurfaceTextureListener, PlaybackSpeedListener {
     companion object {
-        private const val PLAY_WHEN_READY_DRAG_DELAY = 100L
         private const val UPDATE_INTERVAL_MS = 250L
         private const val TOUCH_SLOP_DIVIDER = 3
     }
@@ -110,9 +108,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mIsFullscreen = false
     private var mIsPlaying = false
     private var mWasVideoStarted = false
+    private var mIsPlayerPrepared = false
     private var mIsDragged = false
     private var mIsOrientationLocked = false
-    private var mHasAutoRotatedMovie = false
     private var mHasAudio = true
     private var mScreenWidth = 0
     private var mCurrTime = 0L
@@ -128,7 +126,6 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     private var mExoPlayer: ExoPlayer? = null
     private var mVideoSize = Point(0, 0)
     private var mTimerHandler = Handler()
-    private var mPlayWhenReadyHandler = Handler()
 
     private var mIgnoreCloseDown = false
     private var mTouchSlop = 0
@@ -200,7 +197,6 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
             releaseExoPlayer()
             binding.bottomVideoTimeHolder.videoSeekbar.progress = 0
             mTimerHandler.removeCallbacksAndMessages(null)
-            mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
         }
     }
 
@@ -287,6 +283,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
         binding.bottomVideoTimeHolder.videoCurrTime.setOnClickListener { doSkip(false) }
         binding.bottomVideoTimeHolder.videoDuration.setOnClickListener { doSkip(true) }
+        binding.bottomVideoTimeHolder.videoRewind.setOnClickListener { doSkip(false) }
+        binding.bottomVideoTimeHolder.videoForward.setOnClickListener { doSkip(true) }
+        binding.bottomVideoTimeHolder.videoDelete.beGone()
+        binding.bottomVideoTimeHolder.videoTrim.beGone()
         binding.bottomVideoTimeHolder.videoTogglePlayPause.setOnClickListener { togglePlayPause() }
         binding.bottomVideoTimeHolder.videoPlaybackSpeed.setOnClickListener { showPlaybackSpeedPicker() }
         binding.bottomVideoTimeHolder.videoFullscreenToggle.setOnClickListener { toggleFullscreenOrientation() }
@@ -447,7 +447,6 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 mVideoSize.x = videoSize.width
                 mVideoSize.y = videoSize.height
                 setVideoSize()
-                checkAutoRotateMovie(videoSize.width, videoSize.height)
             }
 
             override fun onPlayerErrorChanged(error: PlaybackException?) {
@@ -471,21 +470,26 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     private fun videoPrepared() {
-        if (!mWasVideoStarted) {
-            binding.bottomVideoTimeHolder.videoTogglePlayPause.beVisible()
-            binding.bottomVideoTimeHolder.videoPlaybackSpeed.beVisible()
-            binding.bottomVideoTimeHolder.videoToggleMute.beVisible()
-            binding.bottomVideoTimeHolder.videoFullscreenToggle.beVisible()
+        binding.bottomVideoTimeHolder.apply {
+            videoTogglePlayPause.beVisible()
+            videoPlaybackSpeed.beVisible()
+            videoToggleMute.beVisible()
+            videoFullscreenToggle.beVisible()
+            videoRewind.beVisible()
+            videoForward.beVisible()
+            videoDelete.beGone()
+            videoTrim.beGone()
+        }
+
+        if (!mIsPlayerPrepared) {
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(
                 if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector
             )
-            if (mVideoSize.x > 0 && mVideoSize.y > 0) {
-                checkAutoRotateMovie(mVideoSize.x, mVideoSize.y)
-            }
             binding.bottomVideoTimeHolder.videoPlaybackSpeed.text =
                 "${DecimalFormat("#.##").format(config.playbackSpeed)}x"
-            mDuration = mExoPlayer!!.duration
+            val playerDuration = mExoPlayer?.duration ?: 0L
+            mDuration = if (playerDuration != C.TIME_UNSET && playerDuration > 0L) playerDuration else 0L
             binding.bottomVideoTimeHolder.videoSeekbar.max = mDuration.toInt()
             binding.bottomVideoTimeHolder.videoDuration.text = mDuration.getFormattedDuration()
             setPosition(mCurrTime)
@@ -495,11 +499,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 setLastVideoSavedPosition()
             }
 
-            if (config.autoplayVideos) {
-                resumeVideo()
-            } else {
+            if (!mIsPlaying) {
                 binding.bottomVideoTimeHolder.videoTogglePlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
             }
+            mIsPlayerPrepared = true
         }
     }
 
@@ -616,6 +619,10 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     private fun setVideoSize() {
+        if (mVideoSize.x <= 0 || mVideoSize.y <= 0) {
+            return
+        }
+
         val videoProportion = mVideoSize.x.toFloat() / mVideoSize.y.toFloat()
         val display = windowManager.defaultDisplay
         val screenWidth: Int
@@ -641,35 +648,11 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
         val multiplier = if (screenWidth > screenHeight) 0.5 else 0.8
         mScreenWidth = (screenWidth * multiplier).toInt()
-
-        if (!mIsOrientationLocked) {
-            if (mVideoSize.x > mVideoSize.y && mVideoSize.y > 0) {
-                requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            } else if (mVideoSize.x < mVideoSize.y && mVideoSize.x > 0) {
-                requestedOrientation = SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            }
-        }
     }
 
     private fun toggleOrientation(orientation: Int) {
         mIsOrientationLocked = orientation != SCREEN_ORIENTATION_UNSPECIFIED
         requestedOrientation = orientation
-    }
-
-    private fun checkAutoRotateMovie(width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || mHasAutoRotatedMovie) return
-        val isMovie = width > height
-        if (!mIsOrientationLocked) {
-            mHasAutoRotatedMovie = true
-            if (isMovie) {
-                requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_minimize_vector)
-                fullscreenToggled(true)
-            } else {
-                requestedOrientation = SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(R.drawable.ic_maximize_vector)
-            }
-        }
     }
 
     private fun toggleFullscreenOrientation() {
@@ -704,7 +687,9 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         val newAlpha = if (isFullScreen) 0f else 1f
         arrayOf(
             binding.bottomVideoTimeHolder.videoPrevFile,
+            binding.bottomVideoTimeHolder.videoRewind,
             binding.bottomVideoTimeHolder.videoTogglePlayPause,
+            binding.bottomVideoTimeHolder.videoForward,
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
             binding.bottomVideoTimeHolder.videoToggleMute,
@@ -720,6 +705,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         binding.bottomVideoTimeHolder.videoSeekbar.setOnSeekBarChangeListener(if (mIsFullscreen) null else this)
         arrayOf(
             binding.bottomVideoTimeHolder.videoPrevFile,
+            binding.bottomVideoTimeHolder.videoRewind,
+            binding.bottomVideoTimeHolder.videoForward,
             binding.bottomVideoTimeHolder.videoNextFile,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
             binding.bottomVideoTimeHolder.videoToggleMute,
@@ -796,9 +783,19 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
         val curr = mExoPlayer!!.currentPosition
         val skipSeconds = (FAST_FORWARD_VIDEO_MS / 1000).toInt()
-        var newPosition =
-            if (forward) curr + FAST_FORWARD_VIDEO_MS else curr - FAST_FORWARD_VIDEO_MS
-        newPosition = newPosition.coerceIn(0, mExoPlayer!!.duration)
+        val playerDuration = mExoPlayer!!.duration
+        val duration = if (playerDuration != C.TIME_UNSET && playerDuration > 0L) {
+            playerDuration
+        } else {
+            mDuration.coerceAtLeast(0L)
+        }
+        val rawPosition = if (forward) curr + FAST_FORWARD_VIDEO_MS else curr - FAST_FORWARD_VIDEO_MS
+        val newPosition = if (duration > 0L) {
+            rawPosition.coerceIn(0L, duration)
+        } else {
+            rawPosition.coerceAtLeast(0L)
+        }
+        mCurrTime = newPosition
         setPosition(newPosition)
 
         binding.slideInfo.apply {
@@ -817,7 +814,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                 mTouchDownX = event.rawX
                 mTouchDownY = event.rawY
                 mTouchDownTime = System.currentTimeMillis()
-                mProgressAtDown = mExoPlayer!!.currentPosition
+                mProgressAtDown = mExoPlayer?.currentPosition ?: 0L
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -846,10 +843,16 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                     percent = min(100, max(-100, percent))
 
                     val skipLength = mDuration * (percent.toDouble() / 100)
+                    val playerDuration = mExoPlayer?.duration ?: 0L
+                    val maxDuration = if (playerDuration != C.TIME_UNSET && playerDuration > 0L) {
+                        playerDuration.toDouble()
+                    } else {
+                        mDuration.coerceAtLeast(0L).toDouble()
+                    }
                     var newProgress = mProgressAtDown + skipLength
-                    newProgress = newProgress.coerceIn(0.0, mExoPlayer!!.duration.toDouble())
+                    newProgress = newProgress.coerceIn(0.0, maxDuration)
+                    mCurrTime = newProgress.toLong()
                     setPosition(newProgress.toLong())
-                    resetPlayWhenReady()
                 }
             }
 
@@ -876,10 +879,6 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
                             it.animate().alpha(0f).start()
                         }
                     }
-
-                    if (!mIsPlaying) {
-                        mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
-                    }
                 }
                 mIsDragged = false
             }
@@ -902,17 +901,8 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
         finish()
     }
 
-    private fun resetPlayWhenReady() {
-        mExoPlayer?.playWhenReady = false
-        mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
-        mPlayWhenReadyHandler.postDelayed({
-            if (mIsPlaying) {
-                mExoPlayer?.playWhenReady = true
-            }
-        }, PLAY_WHEN_READY_DRAG_DELAY)
-    }
-
     private fun releaseExoPlayer() {
+        mIsPlayerPrepared = false
         mExoPlayer?.apply {
             stop()
             release()
@@ -921,10 +911,12 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-        if (mExoPlayer != null && fromUser) {
-            setPosition(progress.toLong())
-            resetPlayWhenReady()
+        if (!fromUser) {
+            return
         }
+
+        mCurrTime = progress.toLong()
+        binding.bottomVideoTimeHolder.videoCurrTime.text = mCurrTime.getFormattedDuration()
     }
 
     override fun onStartTrackingTouch(seekBar: SeekBar?) {
@@ -932,16 +924,14 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
     }
 
     override fun onStopTrackingTouch(seekBar: SeekBar?) {
-        if (mExoPlayer == null)
+        mIsDragged = false
+        if (mExoPlayer == null || seekBar == null) {
             return
-
-        if (mIsPlaying) {
-            mExoPlayer!!.playWhenReady = true
-        } else {
-            mPlayWhenReadyHandler.removeCallbacksAndMessages(null)
         }
 
-        mIsDragged = false
+        val newPosition = seekBar.progress.toLong()
+        mCurrTime = newPosition
+        setPosition(newPosition)
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}

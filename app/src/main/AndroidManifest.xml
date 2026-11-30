@@ -172,6 +172,12 @@
             android:theme="@style/TranslucentTheme" />
 
         <activity
+            android:name=".activities.VideoTrimActivity"
+            android:configChanges="orientation|keyboardHidden|screenSize"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+
+        <activity
             android:name=".activities.IncludedFoldersActivity"
             android:configChanges="orientation"
             android:exported="false"
