@@ -710,7 +710,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     override fun fullscreenToggled(isFullscreen: Boolean) {
         mIsFullscreen = isFullscreen
-        if (mIsControlsLocked) {
+        if (!this::binding.isInitialized || mIsControlsLocked) {
             return
         }
 

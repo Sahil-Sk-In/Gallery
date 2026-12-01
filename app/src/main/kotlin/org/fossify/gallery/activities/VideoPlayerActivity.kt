@@ -386,7 +386,7 @@ open class VideoPlayerActivity : BaseViewerActivity(), SeekBar.OnSeekBarChangeLi
 
         val factory = DataSource.Factory { fileDataSource }
         val mediaSource: MediaSource = ProgressiveMediaSource.Factory(factory)
-            .createMediaSource(MediaItem.fromUri(fileDataSource.uri!!))
+            .createMediaSource(MediaItem.fromUri(fileDataSource.uri ?: mUri!!))
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(

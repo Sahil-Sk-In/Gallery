@@ -9,6 +9,7 @@ import androidx.appcompat.app.AlertDialog
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.dialogs.FilePickerDialog
 import org.fossify.commons.extensions.*
+import org.fossify.commons.helpers.SIDELOADING_FALSE
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.helpers.isPiePlus
 import org.fossify.gallery.R
@@ -19,6 +20,11 @@ import org.fossify.gallery.extensions.updateDirectoryPath
 import org.fossify.gallery.helpers.getPermissionsToRequest
 
 open class SimpleActivity : BaseSimpleActivity() {
+
+    override fun onResume() {
+        baseConfig.appSideloadingStatus = SIDELOADING_FALSE
+        super.onResume()
+    }
 
     private var dialog: AlertDialog? = null
 
