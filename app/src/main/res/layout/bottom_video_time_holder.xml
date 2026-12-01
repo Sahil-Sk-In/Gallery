@@ -5,8 +5,8 @@
     android:id="@+id/video_time_holder"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="@dimen/small_margin"
-    android:paddingBottom="@dimen/small_margin">
+    android:paddingTop="2dp"
+    android:paddingBottom="2dp">
 
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/top_actions_end_guideline"
@@ -124,8 +124,8 @@
         android:id="@+id/video_seekbar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:paddingTop="@dimen/small_margin"
-        android:paddingBottom="@dimen/small_margin"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         app:layout_constraintEnd_toStartOf="@id/video_duration"
         app:layout_constraintStart_toEndOf="@id/video_curr_time"
         app:layout_constraintTop_toBottomOf="@id/top_actions_barrier" />

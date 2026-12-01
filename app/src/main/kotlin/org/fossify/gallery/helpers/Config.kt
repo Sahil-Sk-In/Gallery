@@ -202,7 +202,7 @@ class Config(context: Context) : BaseConfig(context) {
         set(markFavoriteItems) = prefs.edit().putBoolean(MARK_FAVORITE_ITEMS, markFavoriteItems).apply()
 
     var screenRotation: Int
-        get() = prefs.getInt(SCREEN_ROTATION, ROTATE_BY_ASPECT_RATIO)
+        get() = prefs.getInt(SCREEN_ROTATION, ROTATE_BY_SYSTEM_SETTING)
         set(screenRotation) = prefs.edit().putInt(SCREEN_ROTATION, screenRotation).apply()
 
     var fileLoadingPriority: Int
