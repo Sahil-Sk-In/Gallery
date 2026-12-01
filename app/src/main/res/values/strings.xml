@@ -270,6 +270,14 @@
     <string name="trim_video_saved">Trimmed video saved</string>
     <string name="trim_video_failed">Failed to trim video</string>
     <string name="trim_video_invalid_range">Invalid trim range</string>
+    <string name="hide_skip_buttons">Hide skip buttons</string>
+    <string name="show_skip_buttons">Show skip buttons</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="exit_fullscreen">Exit fullscreen</string>
+    <string name="mute_video">Mute</string>
+    <string name="unmute_video">Unmute</string>
+    <string name="lock_controls">Lock controls</string>
+    <string name="unlock_controls">Unlock controls</string>
 
     <!-- FAQ -->
     <string name="faq_1_title">How can I make Fossify Gallery the default device gallery?</string>

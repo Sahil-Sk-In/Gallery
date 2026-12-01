@@ -217,6 +217,10 @@ class Config(context: Context) : BaseConfig(context) {
         get() = prefs.getBoolean(MUTE_VIDEOS, false)
         set(muteVideos) = prefs.edit().putBoolean(MUTE_VIDEOS, muteVideos).apply()
 
+    var showVideoSkipButtons: Boolean
+        get() = prefs.getBoolean(SHOW_VIDEO_SKIP_BUTTONS, true)
+        set(show) = prefs.edit().putBoolean(SHOW_VIDEO_SKIP_BUTTONS, show).apply()
+
     var gestureVideoPlayer: Boolean
         get() = prefs.getBoolean(GESTURE_VIDEO_PLAYER, true)
         set(gestureVideoPlayer) = prefs.edit().putBoolean(GESTURE_VIDEO_PLAYER, gestureVideoPlayer)

@@ -30,6 +30,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import androidx.core.view.updateLayoutParams
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -79,6 +80,7 @@ import org.fossify.gallery.extensions.getFormattedDuration
 import org.fossify.gallery.extensions.getFriendlyMessage
 import org.fossify.gallery.extensions.launchGesturePlayer
 import org.fossify.gallery.extensions.parseFileChannel
+import org.fossify.gallery.extensions.shareMediumPath
 import org.fossify.gallery.helpers.Config
 import org.fossify.gallery.helpers.EXOPLAYER_MAX_BUFFER_MS
 import org.fossify.gallery.helpers.EXOPLAYER_MIN_BUFFER_MS
@@ -130,6 +132,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     private var mStoredRememberLastVideoPosition = false
     private var mOriginalPlaybackSpeed = 1f
     private var mIsLongPressActive = false
+    private var mIsControlsLocked = false
     private var mHasAudio = true
 
     private val mTouchHoldRunnable = Runnable {
@@ -196,22 +199,30 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 togglePlayPause()
             }
 
-            bottomVideoTimeHolder.videoRewind.setOnClickListener { skip(false) }
-            bottomVideoTimeHolder.videoForward.setOnClickListener { skip(true) }
-            bottomVideoTimeHolder.videoDelete.setOnClickListener {
-                pauseVideo()
-                listener?.deleteCurrentMedium()
+            bottomVideoTimeHolder.videoPrevFile.setOnClickListener { listener?.goToPrevItem() }
+            bottomVideoTimeHolder.videoNextFile.setOnClickListener { listener?.goToNextItem() }
+            bottomVideoTimeHolder.videoPrevFile.beVisibleIf(listener != null)
+            bottomVideoTimeHolder.videoNextFile.beVisibleIf(listener != null)
+
+            videoBack.setOnClickListener {
+                activity.onBackPressedDispatcher.onBackPressed()
             }
-            bottomVideoTimeHolder.videoTrim.setOnClickListener {
-                pauseVideo()
-                listener?.trimCurrentVideo(mMedium.path)
+            videoMoreOptions.setOnClickListener {
+                showVideoMoreOptionsSheet()
             }
+            videoSkipBackward.setOnClickListener { skip(false) }
+            videoSkipForward.setOnClickListener { skip(true) }
+            bottomVideoTimeHolder.videoLockToggle.setOnClickListener {
+                lockControls()
+            }
+            videoUnlockOverlay.setOnClickListener {
+                unlockControls()
+            }
+
             bottomVideoTimeHolder.videoFullscreenToggle.setOnClickListener {
                 toggleFullscreenOrientation()
             }
             bottomVideoTimeHolder.videoFullscreenToggle.beVisible()
-            bottomVideoTimeHolder.videoRewind.beVisible()
-            bottomVideoTimeHolder.videoForward.beVisible()
 
             mSeekBar = bottomVideoTimeHolder.videoSeekbar
             mPlaybackSpeedPill = playbackSpeedPill
@@ -287,14 +298,28 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 )
             }
 
+            val topPad = system.top + (8 * resources.displayMetrics.density).toInt()
+            val sidePad = (8 * resources.displayMetrics.density).toInt()
+            binding.videoTopOverlay.setPadding(
+                system.left + sidePad,
+                topPad,
+                system.right + sidePad,
+                (16 * resources.displayMetrics.density).toInt()
+            )
+
             binding.bottomActionsDummy.updateLayoutParams<ViewGroup.LayoutParams> {
-                height = resources.getBottomActionsHeight() + system.bottom
+                height = system.bottom
+            }
+            (binding.videoUnlockOverlay.layoutParams as? RelativeLayout.LayoutParams)?.apply {
+                val baseMargin = (20 * resources.displayMetrics.density).toInt()
+                setMargins(baseMargin, baseMargin, baseMargin + system.right, baseMargin + system.bottom)
             }
             insets
         }
 
         mView = binding.root
         updateVideoActionButtonsVisibility()
+        updateSkipButtonsVisibility()
         updateFullscreenToggleIcon(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
 
         if (!arguments.getBoolean(SHOULD_INIT_FRAGMENT, true)) {
@@ -390,12 +415,13 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         mTextureView.beGoneIf(mIsPanorama)
         binding.videoSurfaceFrame.beGoneIf(mTextureView.isGone())
 
-        mVolumeSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama)
-        mBrightnessSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama)
+        mVolumeSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama && !mIsControlsLocked)
+        mBrightnessSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama && !mIsControlsLocked)
 
         checkExtendedDetails()
         initTimeHolder()
         updateVideoActionButtonsVisibility()
+        updateSkipButtonsVisibility()
         storeStateVariables()
     }
 
@@ -608,10 +634,19 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun toggleFullscreen() {
+        if (mIsControlsLocked) {
+            if (binding.videoUnlockOverlay.isVisible()) {
+                binding.videoUnlockOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+            } else {
+                binding.videoUnlockOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+            }
+            return
+        }
         listener?.fragmentClicked()
     }
 
     private fun handleDoubleTap(x: Float) {
+        if (mIsControlsLocked) return
         val viewWidth = mView.width
         val instantWidth = viewWidth / 7
         when {
@@ -635,8 +670,14 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun initTimeHolder() {
-        mTimeHolder.beGoneIf(mIsFullscreen)
-        mTimeHolder.alpha = if (mIsFullscreen) 0f else 1f
+        val hideChrome = mIsFullscreen || mIsControlsLocked
+        mTimeHolder.beGoneIf(hideChrome)
+        mTimeHolder.alpha = if (hideChrome) 0f else 1f
+        binding.videoBottomGradient.beGoneIf(hideChrome)
+        binding.videoBottomGradient.alpha = if (hideChrome) 0f else 1f
+        binding.videoTopOverlay.beGoneIf(hideChrome)
+        binding.videoTopOverlay.alpha = if (hideChrome) 0f else 1f
+        updateSkipButtonsVisibility()
         (activity as? BaseViewerActivity)?.applyProperHorizontalInsets(mTimeHolder)
     }
 
@@ -659,29 +700,41 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     override fun fullscreenToggled(isFullscreen: Boolean) {
         mIsFullscreen = isFullscreen
+        if (mIsControlsLocked) {
+            return
+        }
 
         mSeekBar.setOnSeekBarChangeListener(if (mIsFullscreen) null else this)
         arrayOf(
             binding.bottomVideoTimeHolder.videoCurrTime,
             binding.bottomVideoTimeHolder.videoDuration,
+            binding.bottomVideoTimeHolder.videoPrevFile,
             binding.bottomVideoTimeHolder.videoTogglePlayPause,
-            binding.bottomVideoTimeHolder.videoRewind,
-            binding.bottomVideoTimeHolder.videoForward,
-            binding.bottomVideoTimeHolder.videoDelete,
-            binding.bottomVideoTimeHolder.videoTrim,
-            binding.bottomVideoTimeHolder.videoPlaybackSpeed,
+            binding.bottomVideoTimeHolder.videoNextFile,
+            binding.bottomVideoTimeHolder.videoLockToggle,
             binding.bottomVideoTimeHolder.videoFullscreenToggle,
-            binding.bottomVideoTimeHolder.videoToggleMute
+            binding.videoBack,
+            binding.videoMoreOptions,
+            binding.videoSkipBackward,
+            binding.videoSkipForward
         ).forEach {
             it.isClickable = !mIsFullscreen
         }
 
         if (isFullscreen) {
             mTimeHolder.fadeOut(DEFAULT_ANIMATION_DURATION)
+            binding.videoBottomGradient.fadeOut(DEFAULT_ANIMATION_DURATION)
+            binding.videoTopOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+            binding.videoSkipOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
             binding.bottomActionsDummy.fadeOut(DEFAULT_ANIMATION_DURATION)
         } else {
             binding.bottomActionsDummy.beVisible()
             mTimeHolder.fadeIn(DEFAULT_ANIMATION_DURATION)
+            binding.videoBottomGradient.fadeIn(DEFAULT_ANIMATION_DURATION)
+            binding.videoTopOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+            if (mConfig.showVideoSkipButtons && !mIsPanorama) {
+                binding.videoSkipOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+            }
         }
 
         binding.videoDetails.apply {
@@ -722,10 +775,115 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     }
 
     private fun updateVideoActionButtonsVisibility() {
-        val supportsVideoActions = listener?.supportsVideoActions() == true
-        // ViewPagerActivity already provides Delete in bottom_actions; avoid duplicate delete buttons.
         binding.bottomVideoTimeHolder.videoDelete.beGone()
-        binding.bottomVideoTimeHolder.videoTrim.beVisibleIf(supportsVideoActions)
+        binding.bottomVideoTimeHolder.videoTrim.beGone()
+        binding.bottomVideoTimeHolder.videoPrevFile.beVisibleIf(listener != null)
+        binding.bottomVideoTimeHolder.videoNextFile.beVisibleIf(listener != null)
+    }
+
+    private fun updateSkipButtonsVisibility() {
+        val show = mConfig.showVideoSkipButtons && !mIsPanorama && !mIsFullscreen && !mIsControlsLocked
+        binding.videoSkipOverlay.beVisibleIf(show)
+        binding.videoSkipOverlay.alpha = if (show) 1f else 0f
+    }
+
+    private fun lockControls() {
+        mIsControlsLocked = true
+        mVolumeSideScroll.beGone()
+        mBrightnessSideScroll.beGone()
+        mTimeHolder.fadeOut(DEFAULT_ANIMATION_DURATION)
+        binding.videoBottomGradient.fadeOut(DEFAULT_ANIMATION_DURATION)
+        binding.videoTopOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+        binding.videoSkipOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+        binding.videoUnlockOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+    }
+
+    private fun unlockControls() {
+        mIsControlsLocked = false
+        binding.videoUnlockOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+        val allowVideoGestures = mConfig.allowVideoGestures
+        mVolumeSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama)
+        mBrightnessSideScroll.beVisibleIf(allowVideoGestures && !mIsPanorama)
+        if (!mIsFullscreen) {
+            mTimeHolder.fadeIn(DEFAULT_ANIMATION_DURATION)
+            binding.videoBottomGradient.fadeIn(DEFAULT_ANIMATION_DURATION)
+            binding.videoTopOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+            if (mConfig.showVideoSkipButtons && !mIsPanorama) {
+                binding.videoSkipOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
+            }
+        }
+    }
+
+    private fun showVideoMoreOptionsSheet() {
+        val ctx = context ?: return
+        val dialog = BottomSheetDialog(ctx)
+        val sheetView = layoutInflater.inflate(R.layout.dialog_video_more_options, null)
+        dialog.setContentView(sheetView)
+        dialog.window?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.background = null
+
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val fullscreenRow = sheetView.findViewById<View>(R.id.menu_video_fullscreen)
+        val fullscreenIcon = sheetView.findViewById<ImageView>(R.id.menu_video_fullscreen_icon)
+        val fullscreenLabel = sheetView.findViewById<TextView>(R.id.menu_video_fullscreen_label)
+        fullscreenIcon.setImageResource(if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector)
+        fullscreenLabel.setText(if (isLandscape) R.string.exit_fullscreen else R.string.fullscreen)
+        fullscreenRow.setOnClickListener {
+            dialog.dismiss()
+            toggleFullscreenOrientation()
+        }
+
+        val skipRow = sheetView.findViewById<View>(R.id.menu_video_skip_toggle)
+        val skipLabel = sheetView.findViewById<TextView>(R.id.menu_video_skip_toggle_label)
+        skipLabel.setText(if (mConfig.showVideoSkipButtons) R.string.hide_skip_buttons else R.string.show_skip_buttons)
+        skipRow.setOnClickListener {
+            mConfig.showVideoSkipButtons = !mConfig.showVideoSkipButtons
+            updateSkipButtonsVisibility()
+            dialog.dismiss()
+        }
+
+        val speedRow = sheetView.findViewById<View>(R.id.menu_video_speed)
+        val speedValue = sheetView.findViewById<TextView>(R.id.menu_video_speed_value)
+        speedValue.text = "${DecimalFormat("#.##").format(mConfig.playbackSpeed)}x"
+        speedRow.setOnClickListener {
+            dialog.dismiss()
+            showPlaybackSpeedPicker()
+        }
+
+        val muteRow = sheetView.findViewById<View>(R.id.menu_video_mute)
+        val muteIcon = sheetView.findViewById<ImageView>(R.id.menu_video_mute_icon)
+        val muteLabel = sheetView.findViewById<TextView>(R.id.menu_video_mute_label)
+        muteIcon.setImageResource(if (mConfig.muteVideos) R.drawable.ic_vector_speaker_off else R.drawable.ic_vector_speaker_on)
+        muteLabel.setText(if (mConfig.muteVideos) R.string.unmute_video else R.string.mute_video)
+        muteRow.setOnClickListener {
+            mConfig.muteVideos = !mConfig.muteVideos
+            updatePlayerMuteState(showToast = true)
+            dialog.dismiss()
+        }
+
+        val supportsActions = listener?.supportsVideoActions() == true
+        val trimRow = sheetView.findViewById<View>(R.id.menu_video_trim)
+        trimRow.beVisibleIf(supportsActions)
+        trimRow.setOnClickListener {
+            dialog.dismiss()
+            pauseVideo()
+            listener?.trimCurrentVideo(mMedium.path)
+        }
+
+        val shareRow = sheetView.findViewById<View>(R.id.menu_video_share)
+        shareRow.setOnClickListener {
+            dialog.dismiss()
+            activity?.shareMediumPath(mMedium.path)
+        }
+
+        val deleteRow = sheetView.findViewById<View>(R.id.menu_video_delete)
+        deleteRow.beVisibleIf(supportsActions)
+        deleteRow.setOnClickListener {
+            dialog.dismiss()
+            pauseVideo()
+            listener?.deleteCurrentMedium()
+        }
+
+        dialog.show()
     }
 
     private fun toggleFullscreenOrientation() {
@@ -896,10 +1054,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         if (!mWasVideoStarted) {
             binding.videoPlayOutline.beGone()
             mPlayPauseButton.beVisible()
-            binding.bottomVideoTimeHolder.videoToggleMute.beVisible()
-            binding.bottomVideoTimeHolder.videoPlaybackSpeed.beVisible()
-            binding.bottomVideoTimeHolder.videoPlaybackSpeed.text =
-                "${DecimalFormat("#.##").format(mConfig.playbackSpeed)}x"
         }
 
         mWasVideoStarted = true

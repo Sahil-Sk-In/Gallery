@@ -959,10 +959,19 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     }
 
     private fun initBottomActionsLayout() {
-        if (config.bottomActions) {
-            binding.bottomActions.root.beVisible()
-        } else {
+        val isVideo = getCurrentMedium()?.isVideo() == true
+        if (isVideo) {
             binding.bottomActions.root.beGone()
+            binding.mediumViewerAppbar.beGone()
+            binding.topShadow.beGone()
+        } else {
+            val showChrome = !mIsFullScreen
+            binding.mediumViewerAppbar.beVisibleIf(showChrome)
+            binding.mediumViewerAppbar.alpha = if (showChrome) 1f else 0f
+            binding.topShadow.beVisibleIf(showChrome)
+            binding.topShadow.alpha = if (showChrome) 1f else 0f
+            binding.bottomActions.root.beVisibleIf(config.bottomActions && showChrome)
+            binding.bottomActions.root.alpha = if (config.bottomActions && showChrome) 1f else 0f
         }
     }
 
@@ -1529,6 +1538,13 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
     private fun fullscreenToggled() {
         binding.viewPager.adapter?.let {
             (it as MyPagerAdapter).toggleFullscreen(mIsFullScreen)
+            if (getCurrentMedium()?.isVideo() == true) {
+                binding.bottomActions.root.beGone()
+                binding.mediumViewerAppbar.beGone()
+                binding.topShadow.beGone()
+                return
+            }
+
             val newAlpha = if (mIsFullScreen) 0f else 1f
             binding.topShadow.animate().alpha(newAlpha).start()
             binding.bottomActions.root.animate().alpha(newAlpha).withStartAction {
@@ -1573,6 +1589,7 @@ class ViewPagerActivity : BaseViewerActivity(), ViewPager.OnPageChangeListener, 
             mPos = position
             updateActionbarTitle()
             refreshMenuItems()
+            initBottomActions()
             scheduleSwipe()
         }
     }

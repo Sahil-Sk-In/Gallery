@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/video_holder"
     android:layout_width="match_parent"
@@ -44,17 +45,55 @@
 
     </com.alexvasilkov.gestures.GestureFrameLayout>
 
+    <!-- Left side: Volume (sound) up/down swipe -->
     <org.fossify.gallery.views.MediaSideScroll
         android:id="@+id/video_volume_controller"
+        android:layout_width="@dimen/media_side_slider_width"
+        android:layout_height="match_parent" />
+
+    <!-- Right side: Brightness up/down swipe -->
+    <org.fossify.gallery.views.MediaSideScroll
+        android:id="@+id/video_brightness_controller"
         android:layout_width="@dimen/media_side_slider_width"
         android:layout_height="match_parent"
         android:layout_alignParentEnd="true" />
 
-    <org.fossify.gallery.views.MediaSideScroll
-        android:id="@+id/video_brightness_controller"
-        android:layout_width="@dimen/media_side_slider_width"
-        android:layout_height="match_parent" />
+    <!-- Top subtle gradient + Back & 3-dot More button -->
+    <RelativeLayout
+        android:id="@+id/video_top_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:background="@drawable/gradient_background_flipped"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="16dp">
 
+        <ImageView
+            android:id="@+id/video_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_alignParentStart="true"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:padding="8dp"
+            android:src="@drawable/ic_arrow_left_vector"
+            app:tint="@android:color/white" />
+
+        <ImageView
+            android:id="@+id/video_more_options"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_alignParentEnd="true"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/more_options"
+            android:padding="8dp"
+            android:src="@drawable/ic_three_dots_vector"
+            app:tint="@android:color/white" />
+
+    </RelativeLayout>
+
+    <!-- Center Play button -->
     <ImageView
         android:id="@+id/video_play_outline"
         android:layout_width="@dimen/play_outline_size_big"
@@ -62,6 +101,55 @@
         android:layout_centerInParent="true"
         android:padding="20dp"
         android:src="@drawable/ic_play_outline_vector" />
+
+    <!-- Center-Left & Center-Right ±10s Skip overlay -->
+    <LinearLayout
+        android:id="@+id/video_skip_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="48dp">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/video_skip_backward"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@null"
+                android:padding="6dp"
+                android:src="@drawable/ic_rewind_vector"
+                app:tint="@android:color/white" />
+        </FrameLayout>
+
+        <Space
+            android:layout_width="80dp"
+            android:layout_height="1dp" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/video_skip_forward"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@null"
+                android:padding="6dp"
+                android:src="@drawable/ic_forward_vector"
+                app:tint="@android:color/white" />
+        </FrameLayout>
+    </LinearLayout>
 
     <include
         android:id="@+id/error_message_holder"
@@ -90,15 +178,22 @@
         android:textColor="@color/theme_dark_text_color"
         android:textSize="@dimen/smaller_text_size"
         android:visibility="gone"
-        tools:text="Big buck bunny.mp4\n948.52 MB\n1920 x 1080 (2.1MP)\n10 April 2008, 08:30 AM"
+        tools:text="Big buck bunny.mp4\n948.52 MB"
         tools:visibility="visible" />
+
+    <View
+        android:id="@+id/video_bottom_gradient"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_alignTop="@id/bottom_video_time_holder"
+        android:layout_alignParentBottom="true"
+        android:background="@drawable/gradient_background" />
 
     <Space
         android:id="@+id/bottom_actions_dummy"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/bottom_actions_height"
-        android:layout_alignParentBottom="true"
-        android:paddingTop="@dimen/normal_margin" />
+        android:layout_height="0dp"
+        android:layout_alignParentBottom="true" />
 
     <include
         android:id="@+id/bottom_video_time_holder"
@@ -124,5 +219,20 @@
         android:paddingBottom="@dimen/medium_margin"
         android:textColor="@android:color/white"
         android:textSize="@dimen/extra_big_text_size" />
+
+    <!-- Floating unlock button shown briefly when screen controls are locked -->
+    <ImageView
+        android:id="@+id/video_unlock_overlay"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_alignParentEnd="true"
+        android:layout_alignParentBottom="true"
+        android:layout_margin="20dp"
+        android:background="@drawable/darkened_automatic_circle_background"
+        android:contentDescription="@string/unlock_controls"
+        android:padding="10dp"
+        android:src="@drawable/ic_lock_vector"
+        android:visibility="gone"
+        app:tint="@android:color/white" />
 
 </RelativeLayout>
