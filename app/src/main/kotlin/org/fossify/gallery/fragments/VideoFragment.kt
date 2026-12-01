@@ -197,7 +197,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
             mPlayPauseButton = bottomVideoTimeHolder.videoTogglePlayPause
             mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
-        binding.videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
+            videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
             mPlayPauseButton.beVisible()
             mPlayPauseButton.setOnClickListener {
                 togglePlayPause()
