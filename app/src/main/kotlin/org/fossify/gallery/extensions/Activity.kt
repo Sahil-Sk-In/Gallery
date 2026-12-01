@@ -36,6 +36,7 @@ import org.fossify.commons.models.FAQItem
 import org.fossify.commons.models.FileDirItem
 import org.fossify.gallery.BuildConfig
 import org.fossify.gallery.R
+import org.fossify.gallery.activities.EditActivity
 import org.fossify.gallery.activities.MediaActivity
 import org.fossify.gallery.activities.SettingsActivity
 import org.fossify.gallery.activities.SimpleActivity
@@ -98,7 +99,28 @@ fun Activity.launchGesturePlayer(path: String, extras: HashMap<String, Boolean> 
 
 fun Activity.openEditor(path: String, forceChooser: Boolean = false) {
     val newPath = path.removePrefix("file://")
-    openEditorIntent(newPath, forceChooser, BuildConfig.APPLICATION_ID)
+    if (forceChooser) {
+        openEditorIntent(newPath, true, BuildConfig.APPLICATION_ID)
+        return
+    }
+
+    ensureBackgroundThread {
+        val newUri = getFinalUriFromPath(newPath, BuildConfig.APPLICATION_ID)
+        if (newUri == null) {
+            toast(org.fossify.commons.R.string.unknown_error_occurred)
+            return@ensureBackgroundThread
+        }
+
+        val mimeType = getUriMimeType(newPath, newUri)
+        runOnUiThread {
+            Intent(applicationContext, EditActivity::class.java).apply {
+                setDataAndType(newUri, mimeType)
+                putExtra(REAL_FILE_PATH, newPath)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                startActivity(this)
+            }
+        }
+    }
 }
 
 fun Activity.launchCamera() {
