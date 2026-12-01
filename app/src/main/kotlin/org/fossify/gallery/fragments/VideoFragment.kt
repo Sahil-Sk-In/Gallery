@@ -4,15 +4,18 @@ package org.fossify.gallery.fragments
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Point
 import android.graphics.SurfaceTexture
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.util.DisplayMetrics
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -23,6 +26,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.PopupWindow
 import android.widget.RelativeLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -30,7 +34,6 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import androidx.core.view.updateLayoutParams
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -194,6 +197,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
             mPlayPauseButton = bottomVideoTimeHolder.videoTogglePlayPause
             mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
+        binding.videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
             mPlayPauseButton.beVisible()
             mPlayPauseButton.setOnClickListener {
                 togglePlayPause()
@@ -201,8 +205,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
             bottomVideoTimeHolder.videoPrevFile.setOnClickListener { listener?.goToPrevItem() }
             bottomVideoTimeHolder.videoNextFile.setOnClickListener { listener?.goToNextItem() }
-            bottomVideoTimeHolder.videoPrevFile.beVisibleIf(listener != null)
-            bottomVideoTimeHolder.videoNextFile.beVisibleIf(listener != null)
+            videoCenterPrev.setOnClickListener { listener?.goToPrevItem() }
+            videoCenterPlayPause.setOnClickListener { togglePlayPause() }
+            videoCenterNext.setOnClickListener { listener?.goToNextItem() }
+            bottomVideoTimeHolder.videoRewind.setOnClickListener { skip(false) }
+            bottomVideoTimeHolder.videoForward.setOnClickListener { skip(true) }
 
             videoBack.setOnClickListener {
                 activity.onBackPressedDispatcher.onBackPressed()
@@ -225,6 +232,10 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             bottomVideoTimeHolder.videoFullscreenToggle.beVisible()
 
             mSeekBar = bottomVideoTimeHolder.videoSeekbar
+            val redTint = ColorStateList.valueOf(Color.parseColor("#E53935"))
+            mSeekBar.progressTintList = redTint
+            mSeekBar.thumbTintList = redTint
+            mSeekBar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#66FFFFFF"))
             mPlaybackSpeedPill = playbackSpeedPill
             mSeekBar.setOnSeekBarChangeListener(this@VideoFragment)
             // adding an empty click listener just to avoid ripple animation at toggling fullscreen
@@ -319,8 +330,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         mView = binding.root
         updateVideoActionButtonsVisibility()
-        updateSkipButtonsVisibility()
-        updateFullscreenToggleIcon(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        updateOrientationLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
 
         if (!arguments.getBoolean(SHOULD_INIT_FRAGMENT, true)) {
             return mView
@@ -421,7 +431,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         checkExtendedDetails()
         initTimeHolder()
         updateVideoActionButtonsVisibility()
-        updateSkipButtonsVisibility()
+        updateOrientationLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         storeStateVariables()
     }
 
@@ -453,7 +463,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         setVideoSize()
-        updateFullscreenToggleIcon(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        updateOrientationLayout(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
         binding.videoSurfaceFrame.onGlobalLayout {
             binding.videoSurfaceFrame.controller.resetState()
         }
@@ -726,15 +736,14 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             binding.videoBottomGradient.fadeOut(DEFAULT_ANIMATION_DURATION)
             binding.videoTopOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
             binding.videoSkipOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+            binding.videoCenterControls.fadeOut(DEFAULT_ANIMATION_DURATION)
             binding.bottomActionsDummy.fadeOut(DEFAULT_ANIMATION_DURATION)
         } else {
             binding.bottomActionsDummy.beVisible()
             mTimeHolder.fadeIn(DEFAULT_ANIMATION_DURATION)
             binding.videoBottomGradient.fadeIn(DEFAULT_ANIMATION_DURATION)
             binding.videoTopOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
-            if (mConfig.showVideoSkipButtons && !mIsPanorama) {
-                binding.videoSkipOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
-            }
+            updateOrientationLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         }
 
         binding.videoDetails.apply {
@@ -781,10 +790,37 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         binding.bottomVideoTimeHolder.videoNextFile.beVisibleIf(listener != null)
     }
 
+    private fun updateOrientationLayout(isLandscape: Boolean) {
+        updateFullscreenToggleIcon(isLandscape)
+        val showChrome = !mIsPanorama && !mIsFullscreen && !mIsControlsLocked
+        val showSkip = mConfig.showVideoSkipButtons && showChrome
+
+        if (isLandscape) {
+            binding.videoCenterControls.beGone()
+            binding.videoSkipOverlay.beVisibleIf(showSkip)
+            binding.videoSkipOverlay.alpha = if (showSkip) 1f else 0f
+
+            binding.bottomVideoTimeHolder.videoRewind.beGone()
+            binding.bottomVideoTimeHolder.videoForward.beGone()
+            binding.bottomVideoTimeHolder.videoTogglePlayPause.beVisible()
+            binding.bottomVideoTimeHolder.videoPrevFile.beVisibleIf(listener != null)
+            binding.bottomVideoTimeHolder.videoNextFile.beVisibleIf(listener != null)
+        } else {
+            binding.videoSkipOverlay.beGone()
+            binding.videoPlayOutline.beGone()
+            binding.videoCenterControls.beVisibleIf(showChrome)
+            binding.videoCenterControls.alpha = if (showChrome) 1f else 0f
+
+            binding.bottomVideoTimeHolder.videoPrevFile.beGone()
+            binding.bottomVideoTimeHolder.videoTogglePlayPause.beGone()
+            binding.bottomVideoTimeHolder.videoNextFile.beGone()
+            binding.bottomVideoTimeHolder.videoRewind.beVisibleIf(showSkip)
+            binding.bottomVideoTimeHolder.videoForward.beVisibleIf(showSkip)
+        }
+    }
+
     private fun updateSkipButtonsVisibility() {
-        val show = mConfig.showVideoSkipButtons && !mIsPanorama && !mIsFullscreen && !mIsControlsLocked
-        binding.videoSkipOverlay.beVisibleIf(show)
-        binding.videoSkipOverlay.alpha = if (show) 1f else 0f
+        updateOrientationLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
     }
 
     private fun lockControls() {
@@ -795,6 +831,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         binding.videoBottomGradient.fadeOut(DEFAULT_ANIMATION_DURATION)
         binding.videoTopOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
         binding.videoSkipOverlay.fadeOut(DEFAULT_ANIMATION_DURATION)
+        binding.videoCenterControls.fadeOut(DEFAULT_ANIMATION_DURATION)
         binding.videoUnlockOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
     }
 
@@ -808,18 +845,23 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             mTimeHolder.fadeIn(DEFAULT_ANIMATION_DURATION)
             binding.videoBottomGradient.fadeIn(DEFAULT_ANIMATION_DURATION)
             binding.videoTopOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
-            if (mConfig.showVideoSkipButtons && !mIsPanorama) {
-                binding.videoSkipOverlay.fadeIn(DEFAULT_ANIMATION_DURATION)
-            }
+            updateOrientationLayout(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         }
     }
 
     private fun showVideoMoreOptionsSheet() {
         val ctx = context ?: return
-        val dialog = BottomSheetDialog(ctx)
         val sheetView = layoutInflater.inflate(R.layout.dialog_video_more_options, null)
-        dialog.setContentView(sheetView)
-        dialog.window?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.background = null
+        val popup = PopupWindow(
+            sheetView,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 16f
+        }
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val fullscreenRow = sheetView.findViewById<View>(R.id.menu_video_fullscreen)
@@ -828,7 +870,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         fullscreenIcon.setImageResource(if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector)
         fullscreenLabel.setText(if (isLandscape) R.string.exit_fullscreen else R.string.fullscreen)
         fullscreenRow.setOnClickListener {
-            dialog.dismiss()
+            popup.dismiss()
             toggleFullscreenOrientation()
         }
 
@@ -838,14 +880,14 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         skipRow.setOnClickListener {
             mConfig.showVideoSkipButtons = !mConfig.showVideoSkipButtons
             updateSkipButtonsVisibility()
-            dialog.dismiss()
+            popup.dismiss()
         }
 
         val speedRow = sheetView.findViewById<View>(R.id.menu_video_speed)
         val speedValue = sheetView.findViewById<TextView>(R.id.menu_video_speed_value)
-        speedValue.text = "${DecimalFormat("#.##").format(mConfig.playbackSpeed)}x"
+        speedValue.text = "Speed ${DecimalFormat("#.##").format(mConfig.playbackSpeed)}x"
         speedRow.setOnClickListener {
-            dialog.dismiss()
+            popup.dismiss()
             showPlaybackSpeedPicker()
         }
 
@@ -857,33 +899,34 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         muteRow.setOnClickListener {
             mConfig.muteVideos = !mConfig.muteVideos
             updatePlayerMuteState(showToast = true)
-            dialog.dismiss()
+            popup.dismiss()
         }
 
         val supportsActions = listener?.supportsVideoActions() == true
         val trimRow = sheetView.findViewById<View>(R.id.menu_video_trim)
         trimRow.beVisibleIf(supportsActions)
         trimRow.setOnClickListener {
-            dialog.dismiss()
+            popup.dismiss()
             pauseVideo()
             listener?.trimCurrentVideo(mMedium.path)
         }
 
         val shareRow = sheetView.findViewById<View>(R.id.menu_video_share)
         shareRow.setOnClickListener {
-            dialog.dismiss()
+            popup.dismiss()
             activity?.shareMediumPath(mMedium.path)
         }
 
         val deleteRow = sheetView.findViewById<View>(R.id.menu_video_delete)
         deleteRow.beVisibleIf(supportsActions)
         deleteRow.setOnClickListener {
-            dialog.dismiss()
+            popup.dismiss()
             pauseVideo()
             listener?.deleteCurrentMedium()
         }
 
-        dialog.show()
+        val offsetY = (6 * resources.displayMetrics.density).toInt()
+        popup.showAsDropDown(binding.videoMoreOptions, 0, offsetY, Gravity.END)
     }
 
     private fun toggleFullscreenOrientation() {
@@ -1026,8 +1069,8 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             mPlayOnPrepared = true
             binding.videoPreview.beGone()
             binding.videoPlayOutline.beGone()
-            mPlayPauseButton.beVisible()
             mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_pause_outline_vector)
+            binding.videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_pause_outline_vector)
             initExoPlayer()
             return
         }
@@ -1049,11 +1092,11 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         if (!wasEnded || !mConfig.loopVideos) {
             mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_pause_outline_vector)
+            binding.videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_pause_outline_vector)
         }
 
         if (!mWasVideoStarted) {
             binding.videoPlayOutline.beGone()
-            mPlayPauseButton.beVisible()
         }
 
         mWasVideoStarted = true
@@ -1075,6 +1118,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
 
         mPlayPauseButton.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
+        binding.videoCenterPlayPause.setImageResource(org.fossify.commons.R.drawable.ic_play_outline_vector)
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         mPositionAtPause = mExoPlayer?.currentPosition ?: 0L
     }

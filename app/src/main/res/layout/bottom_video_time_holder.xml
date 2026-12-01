@@ -64,15 +64,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/video_curr_time" />
 
-    <!-- Bottom Row: Centered Prev / Play-Pause / Next, Right-aligned Lock & Fullscreen -->
+    <!-- Bottom Row (Landscape): Larger, well-spaced Prev / Play-Pause / Next -->
     <ImageView
         android:id="@+id/video_prev_file"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginEnd="14dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="56dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@null"
-        android:padding="7dp"
+        android:padding="8dp"
         android:src="@drawable/ic_prev_outline_vector"
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
@@ -83,8 +83,8 @@
 
     <ImageView
         android:id="@+id/video_toggle_play_pause"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@null"
         android:padding="6dp"
@@ -98,12 +98,12 @@
 
     <ImageView
         android:id="@+id/video_next_file"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:layout_marginStart="14dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="56dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@null"
-        android:padding="7dp"
+        android:padding="8dp"
         android:src="@drawable/ic_next_outline_vector"
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
@@ -112,50 +112,75 @@
         app:tint="@android:color/white"
         tools:visibility="visible" />
 
+    <!-- Bottom Row (Portrait): ±10s Skip buttons at the bottom -->
+    <ImageView
+        android:id="@+id/video_rewind"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginEnd="28dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@null"
+        android:padding="6dp"
+        android:src="@drawable/ic_rewind_vector"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/video_bottom_center_anchor"
+        app:layout_constraintTop_toBottomOf="@id/video_seekbar"
+        app:tint="@android:color/white" />
+
+    <Space
+        android:id="@+id/video_bottom_center_anchor"
+        android:layout_width="1dp"
+        android:layout_height="44dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/video_seekbar" />
+
+    <ImageView
+        android:id="@+id/video_forward"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="28dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@null"
+        android:padding="6dp"
+        android:src="@drawable/ic_forward_vector"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/video_bottom_center_anchor"
+        app:layout_constraintTop_toBottomOf="@id/video_seekbar"
+        app:tint="@android:color/white" />
+
+    <!-- Bottom-Right: Lock & Fullscreen -->
     <ImageView
         android:id="@+id/video_lock_toggle"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
         android:layout_marginEnd="4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/lock_controls"
         android:padding="8dp"
         android:src="@drawable/ic_unlock_vector"
-        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintBottom_toBottomOf="@id/video_bottom_center_anchor"
         app:layout_constraintEnd_toStartOf="@id/video_fullscreen_toggle"
-        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
+        app:layout_constraintTop_toTopOf="@id/video_bottom_center_anchor"
         app:tint="@android:color/white" />
 
     <ImageView
         android:id="@+id/video_fullscreen_toggle"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/change_orientation"
         android:padding="8dp"
         android:src="@drawable/ic_maximize_vector"
-        app:layout_constraintBottom_toBottomOf="@id/video_toggle_play_pause"
+        app:layout_constraintBottom_toBottomOf="@id/video_bottom_center_anchor"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/video_toggle_play_pause"
+        app:layout_constraintTop_toTopOf="@id/video_bottom_center_anchor"
         app:tint="@android:color/white" />
 
     <!-- Legacy IDs kept gone for VideoPlayerActivity view-binding compatibility -->
-    <ImageView
-        android:id="@+id/video_rewind"
-        android:layout_width="1dp"
-        android:layout_height="1dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <ImageView
-        android:id="@+id/video_forward"
-        android:layout_width="1dp"
-        android:layout_height="1dp"
-        android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
     <ImageView
         android:id="@+id/video_delete"
         android:layout_width="1dp"
