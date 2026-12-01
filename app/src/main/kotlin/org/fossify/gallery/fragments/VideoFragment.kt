@@ -203,7 +203,6 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 pauseVideo()
                 listener?.trimCurrentVideo(mMedium.path)
             }
-            updateVideoActionButtonsVisibility()
             bottomVideoTimeHolder.videoRewind.beVisible()
             bottomVideoTimeHolder.videoForward.beVisible()
 
@@ -288,6 +287,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
         }
 
         mView = binding.root
+        updateVideoActionButtonsVisibility()
 
         if (!arguments.getBoolean(SHOULD_INIT_FRAGMENT, true)) {
             return mView
