@@ -3,6 +3,7 @@
 package org.fossify.gallery.fragments
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Point
@@ -203,6 +204,10 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
                 pauseVideo()
                 listener?.trimCurrentVideo(mMedium.path)
             }
+            bottomVideoTimeHolder.videoFullscreenToggle.setOnClickListener {
+                toggleFullscreenOrientation()
+            }
+            bottomVideoTimeHolder.videoFullscreenToggle.beVisible()
             bottomVideoTimeHolder.videoRewind.beVisible()
             bottomVideoTimeHolder.videoForward.beVisible()
 
@@ -288,6 +293,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
         mView = binding.root
         updateVideoActionButtonsVisibility()
+        updateFullscreenToggleIcon(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
 
         if (!arguments.getBoolean(SHOULD_INIT_FRAGMENT, true)) {
             return mView
@@ -419,6 +425,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         setVideoSize()
+        updateFullscreenToggleIcon(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE)
         binding.videoSurfaceFrame.onGlobalLayout {
             binding.videoSurfaceFrame.controller.resetState()
         }
@@ -661,6 +668,7 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
             binding.bottomVideoTimeHolder.videoDelete,
             binding.bottomVideoTimeHolder.videoTrim,
             binding.bottomVideoTimeHolder.videoPlaybackSpeed,
+            binding.bottomVideoTimeHolder.videoFullscreenToggle,
             binding.bottomVideoTimeHolder.videoToggleMute
         ).forEach {
             it.isClickable = !mIsFullscreen
@@ -713,8 +721,26 @@ class VideoFragment : ViewPagerFragment(), TextureView.SurfaceTextureListener,
 
     private fun updateVideoActionButtonsVisibility() {
         val supportsVideoActions = listener?.supportsVideoActions() == true
-        binding.bottomVideoTimeHolder.videoDelete.beVisibleIf(supportsVideoActions)
+        // ViewPagerActivity already provides Delete in bottom_actions; avoid duplicate delete buttons.
+        binding.bottomVideoTimeHolder.videoDelete.beGone()
         binding.bottomVideoTimeHolder.videoTrim.beVisibleIf(supportsVideoActions)
+    }
+
+    private fun toggleFullscreenOrientation() {
+        val act = activity ?: return
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        act.requestedOrientation = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        updateFullscreenToggleIcon(!isLandscape)
+    }
+
+    private fun updateFullscreenToggleIcon(isLandscape: Boolean) {
+        binding.bottomVideoTimeHolder.videoFullscreenToggle.setImageResource(
+            if (isLandscape) R.drawable.ic_minimize_vector else R.drawable.ic_maximize_vector
+        )
     }
 
     private fun skip(forward: Boolean) {
